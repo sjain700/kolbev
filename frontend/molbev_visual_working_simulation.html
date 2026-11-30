@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>How Molbev / Kolbev Works — Visual Marina Animation (10 Boats)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes flowDash {
+      to { stroke-dashoffset: -24; }
+    }
+    .energy-flow-line {
+      stroke-dasharray: 6 6;
+      animation: flowDash 0.8s linear infinite;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.85); opacity: 0.9; }
+      100% { transform: scale(1.6); opacity: 0; }
+    }
+    .pulse-ring {
+      transform-origin: center;
+      animation: pulseRing 1.6s ease-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 md:p-5 select-none">
+  <div class="max-w-7xl mx-auto space-y-4">
+
+    <!-- PRESENTATION HEADER & CONTROLS -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+            PRESENTATION VISUALIZER • 10 BOATS LIVE SIMULATION
+          </span>
+        </div>
+        <h1 class="text-lg md:text-xl font-bold mt-1">
+          How Molbev Autonomous Marina Charging Works (Pier Robots + Water Drones)
+        </h1>
+        <p class="text-xs text-[var(--muted-foreground)]">
+          Watch 10 electric boats arrive: <strong>Boats #1–#6</strong> dock at the pier (charged by <strong>Wheeled Robots</strong>) and <strong>Boats #7–#10</strong> moor at offshore buoys (charged by <strong>Floating USV Drones</strong>).
+        </p>
+      </div>
+
+      <!-- Interactive Presentation Buttons -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnPlayPause" onclick="togglePlay()"
+          class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition">
+          ⏸ Pause Animation
+        </button>
+        <button onclick="resetAndSendBoats()"
+          class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+          🚤 Send New Wave of 10 Boats
+        </button>
+        <button id="btnSolar" onclick="toggleSolar()"
+          class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-sm transition">
+          ☀️ Solar Charging: ON
+        </button>
+        <button id="btnSpeed" onclick="toggleSpeed()"
+          class="px-3 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs font-bold hover:border-blue-500 transition">
+          ⚡ Speed: 1x
+        </button>
+      </div>
+    </div>
+
+    <!-- 5-STAGE STORY STEPPER (MENTAL PICTURE BAR FOR SLIDES) -->
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-2.5 text-xs">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+        <div class="font-bold text-amber-500">1. Solar & Shore Socket</div>
+        <p class="text-[var(--muted-foreground)] mt-0.5">
+          Solar panels & the marina grid feed electricity into the <strong>Shore Charging Sockets</strong>.
+        </p>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+        <div class="font-bold text-blue-500">2. Robots Charge at Base</div>
+        <p class="text-[var(--muted-foreground)] mt-0.5">
+          <strong>Wheeled Robots</strong> (on land) & <strong>USV Drones</strong> (in water) fill up their batteries at the shore sockets.
+        </p>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+        <div class="font-bold text-rose-500">3. 10 Boats Arrive Low</div>
+        <p class="text-[var(--muted-foreground)] mt-0.5">
+          Boats #1–#6 park at <strong>Pier Slips</strong>; Boats #7–#10 tie up to <strong>Offshore Buoys</strong> and request a charge via app.
+        </p>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+        <div class="font-bold text-purple-500">4. Autonomous Dispatch</div>
+        <p class="text-[var(--muted-foreground)] mt-0.5">
+          <strong>Wheeled Robots</strong> roll down the pier walkway; <strong>USV Drones</strong> swim to the mooring buoys.
+        </p>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 col-span-2 md:col-span-1">
+        <div class="font-bold text-emerald-500">5. Boats Charged & Return</div>
+        <p class="text-[var(--muted-foreground)] mt-0.5">
+          Boats turn <strong>Green (Full)</strong>; depleted robots return to the shore socket to recharge for the next boat!
+        </p>
+      </div>
+    </div>
+
+    <!-- MAIN ANIMATED MARINA SCENE (SVG TOP-DOWN VIEW) -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3 shadow-sm">
+      <div class="relative rounded-xl overflow-hidden border border-[var(--border)]" style="background: linear-gradient(90deg, #1e293b 0%, #1e293b 17%, #0c4a6e 17%, #075985 60%, #0369a1 100%);">
+        <svg id="marinaCanvas" viewBox="0 0 1200 620" class="w-full h-auto block">
+          <defs>
+            <!-- Subtle water wave pattern -->
+            <pattern id="waterWaves" width="80" height="40" patternUnits="userSpaceOnUse">
+              <path d="M 10 20 Q 25 14, 40 20 T 70 20" fill="none" stroke="#38bdf8" stroke-width="1.2" stroke-opacity="0.18" />
+            </pattern>
+            <!-- Solar cell grid pattern -->
+            <pattern id="solarGrid" width="18" height="18" patternUnits="userSpaceOnUse">
+              <rect width="18" height="18" fill="#1d4ed8" stroke="#60a5fa" stroke-width="1" />
+            </pattern>
+            <!-- Wooden pier plank pattern -->
+            <pattern id="pierPlanks" width="12" height="24" patternUnits="userSpaceOnUse">
+              <rect width="12" height="24" fill="#475569" stroke="#334155" stroke-width="1.5" />
+            </pattern>
+          </defs>
+
+          <!-- WATER BACKGROUND -->
+          <rect x="205" y="0" width="995" height="620" fill="url(#waterWaves)" />
+
+          <!-- SHORELINE LAND AREA (LEFT 0..205px) -->
+          <rect x="0" y="0" width="205" height="620" fill="#1e293b" />
+          <line x1="205" y1="0" x2="205" y2="620" stroke="#94a3b8" stroke-width="5" />
+          <text x="102" y="26" text-anchor="middle" fill="#cbd5e1" font-size="13" font-weight="bold" letter-spacing="1">
+            SHORELINE & POWER HUB
+          </text>
+
+          <!-- 1. SOLAR PANEL CANOPY ON SHORE -->
+          <g id="solarGroup">
+            <rect x="20" y="45" width="165" height="82" rx="10" fill="#0f172a" stroke="#f59e0b" stroke-width="2.5" />
+            <rect x="30" y="55" width="145" height="42" rx="4" fill="url(#solarGrid)" />
+            <circle id="sunIcon" cx="46" cy="113" r="8" fill="#fbbf24" />
+            <text id="solarStatusLabel" x="62" y="117" fill="#fde68a" font-size="12" font-weight="bold">
+              Solar Canopy (Active)
+            </text>
+          </g>
+
+          <!-- MAIN SHORE ELECTRIC TRANSFORMER / GRID SOCKET -->
+          <rect x="20" y="235" width="165" height="90" rx="10" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5" />
+          <text x="102" y="258" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="bold">
+            ⚡ MARINA POWER HUB
+          </text>
+          <text x="102" y="276" text-anchor="middle" fill="#e2e8f0" font-size="12">
+            Main Electric Socket
+          </text>
+          <text x="102" y="294" text-anchor="middle" fill="#94a3b8" font-size="12">
+            (Grid + Solar Feed)
+          </text>
+
+          <!-- Energy flow lines from Solar & Grid to the Robot Charging Sockets -->
+          <line id="solarFlowLine" x1="102" y1="127" x2="102" y2="235" stroke="#fbbf24" stroke-width="4" class="energy-flow-line" />
+          <!-- Wire from Main Hub to Land Robot Socket -->
+          <path d="M 185 265 L 222 265 L 222 178" fill="none" stroke="#38bdf8" stroke-width="3.5" class="energy-flow-line" />
+          <!-- Wire from Main Hub to Water USV Socket (Buoy B) -->
+          <path d="M 185 300 L 225 300 L 225 430" fill="none" stroke="#10b981" stroke-width="3.5" class="energy-flow-line" />
+
+          <!-- ================================================================= -->
+          <!-- ZONE A: FIXED PIER & PONTOON WALKWAY (WHEELED ROBOTS -> BOATS 1-6) -->
+          <!-- ================================================================= -->
+          <text x="615" y="28" text-anchor="middle" fill="#bae6fd" font-size="13" font-weight="bold" letter-spacing="0.5">
+            ZONE A: PIER & FLOATING PONTOON WALKWAY (WHEELED ROBOTS CHARGE BOATS #1 – #6)
+          </text>
+
+          <!-- Pier Structure extending from X=205 to X=980, Y=148..198 -->
+          <rect x="205" y="148" width="785" height="50" rx="6" fill="url(#pierPlanks)" stroke="#94a3b8" stroke-width="2" />
+          <!-- Single-lane center guide line on pier for wheeled robots -->
+          <line x1="250" y1="173" x2="965" y2="173" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="8 8" stroke-opacity="0.6" />
+          <text x="610" y="177" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="bold" opacity="0.75">
+            ← PIER / PONTOON WALKWAY (WHEELED ROBOT LANE) →
+          </text>
+
+          <!-- LAND ELECTRIC SOCKET (SHORE BASE STATION FOR WHEELED ROBOTS) -->
+          <g transform="translate(208, 151)">
+            <rect x="0" y="0" width="44" height="44" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5" />
+            <text x="22" y="18" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="bold">PLUG</text>
+            <text x="22" y="34" text-anchor="middle" fill="#cbd5e1" font-size="12">Base</text>
+          </g>
+          <text x="232" y="140" text-anchor="middle" fill="#7dd3fc" font-size="12" font-weight="bold">
+            🔌 Wheeled Robot Socket
+          </text>
+
+          <!-- ================================================================= -->
+          <!-- ZONE B: OPEN WATER MOORING BUOYS (FLOATING USV DRONES -> BOATS 7-10) -->
+          <!-- ================================================================= -->
+          <line x1="210" y1="345" x2="1180" y2="345" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 8" stroke-opacity="0.4" />
+          <text x="640" y="368" text-anchor="middle" fill="#A7F3D0" font-size="13" font-weight="bold" letter-spacing="0.5">
+            ZONE B: OFFSHORE MOORING BUOYS IN OPEN WATER (FLOATING USV DRONES CHARGE BOATS #7 – #10)
+          </text>
+
+          <!-- WATER-EDGE ELECTRIC SOCKET (SHORE BASE BUOY B FOR USV DRONES) -->
+          <g transform="translate(212, 430)">
+            <rect x="0" y="0" width="54" height="86" rx="12" fill="#064e3b" stroke="#10b981" stroke-width="2.5" />
+            <text x="27" y="28" text-anchor="middle" fill="#6ee7b7" font-size="12" font-weight="bold">🔌 BUOY B</text>
+            <text x="27" y="46" text-anchor="middle" fill="#d1fae5" font-size="12">USV Shore</text>
+            <text x="27" y="62" text-anchor="middle" fill="#d1fae5" font-size="12">Socket</text>
+          </g>
+
+          <!-- Dynamic layers rendered by JS animation loop -->
+          <g id="slipsAndBuoysLayer"></g>
+          <g id="chargingCablesLayer"></g>
+          <g id="boatsLayer"></g>
+          <g id="robotsLayer"></g>
+        </svg>
+      </div>
+    </div>
+
+    <!-- VISUAL LEGEND & LIVE NARRATION FOOTER (NO RAW MATH CLUTTER) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 shadow-sm">
+        <div class="text-xs font-bold uppercase text-[var(--muted-foreground)] mb-2">Visual Legend (What You Are Seeing)</div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="w-3.5 h-3.5 rounded bg-rose-500 inline-block shrink-0"></span>
+            <span><strong>Red Boat:</strong> Low Battery (Needs Charge)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-3.5 h-3.5 rounded bg-amber-400 inline-block shrink-0"></span>
+            <span><strong>Yellow Boat:</strong> Actively Charging</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-3.5 h-3.5 rounded bg-emerald-500 inline-block shrink-0"></span>
+            <span><strong>Green Boat:</strong> Charged & Ready!</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-3.5 h-3.5 rounded-full bg-cyan-400 border border-white inline-block shrink-0"></span>
+            <span><strong>Wheeled Robot:</strong> Rolls on Pier Walkway</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-3.5 h-3.5 rounded-full bg-emerald-400 border border-white inline-block shrink-0"></span>
+            <span><strong>Floating USV Drone:</strong> Swims to Buoys</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-3.5 h-3.5 rounded-full bg-amber-300 inline-block shrink-0"></span>
+            <span><strong>Buoy A Adapter:</strong> Mooring Plug in Water</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 shadow-sm flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase text-[var(--muted-foreground)]">Live Marina Activity Feed</span>
+          <span id="boatsChargedCounter" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500">
+            Boats Fully Charged: 0 / 10
+          </span>
+        </div>
+        <div id="liveEventFeed" class="mt-2 text-xs space-y-1 font-medium text-[var(--foreground)]">
+          <div>• Simulation started: 10 electric boats approaching the marina...</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // VISUAL SIMULATION STATE (10 BOATS: 6 PIER SLIPS + 4 OFFSHORE BUOYS)
+    // =========================================================================
+    let isPlaying = true;
+    let solarOn = true;
+    let simSpeed = 1;
+    let eventLogs = [
+      "10 electric boats arriving from open water (6 heading to Pier Slips, 4 to Offshore Buoys).",
+      "Solar Canopy & Marina Grid feeding electricity to Shore Sockets."
+    ];
+
+    // 6 Pier Slips (Boats #1 to #6: 3 on North side of Pier, 3 on South side of Pier)
+    const PIER_SLIPS = [
+      { id: 1, label: "Boat #1", slipX: 390, slipY: 92,  robotStopX: 390, side: "north" },
+      { id: 2, label: "Boat #2", slipX: 590, slipY: 92,  robotStopX: 590, side: "north" },
+      { id: 3, label: "Boat #3", slipX: 790, slipY: 92,  robotStopX: 790, side: "north" },
+      { id: 4, label: "Boat #4", slipX: 490, slipY: 254, robotStopX: 490, side: "south" },
+      { id: 5, label: "Boat #5", slipX: 690, slipY: 254, robotStopX: 690, side: "south" },
+      { id: 6, label: "Boat #6", slipX: 890, slipY: 254, robotStopX: 890, side: "south" }
+    ];
+
+    // 4 Offshore Mooring Buoys (Buoy A) in Open Water (Boats #7 to #10)
+    const WATER_BUOYS = [
+      { id: 7,  label: "Boat #7",  buoyX: 430, buoyY: 445, boatX: 485, boatY: 445 },
+      { id: 8,  label: "Boat #8",  buoyX: 670, buoyY: 420, boatX: 725, boatY: 420 },
+      { id: 9,  label: "Boat #9",  buoyX: 550, buoyY: 545, boatX: 605, boatY: 545 },
+      { id: 10, label: "Boat #10", buoyX: 830, buoyY: 525, boatX: 885, boatY: 525 }
+    ];
+
+    let boats = [];
+    let wheeledRobots = [];
+    let usvDrones = [];
+
+    function pushLog(msg) {
+      if (eventLogs[0] !== msg) {
+        eventLogs.unshift(msg);
+        if (eventLogs.length > 3) eventLogs.pop();
+        const feed = document.getElementById("liveEventFeed");
+        feed.innerHTML = eventLogs.map(e => `<div>• ${e}</div>`).join("");
+      }
+    }
+
+    function initSimulation() {
+      boats = [];
+
+      // Create Boats #1..#6 for Pier Slips
+      PIER_SLIPS.forEach((s, idx) => {
+        boats.push({
+          id: s.id,
+          label: s.label,
+          zone: "pier",
+          targetX: s.slipX,
+          targetY: s.slipY,
+          x: 1160 + idx * 55,
+          y: s.slipY,
+          state: "arriving", // arriving -> waiting -> charging -> charged
+          chargePct: 18,
+          robotStopX: s.robotStopX,
+          side: s.side,
+          assignedRobot: null
+        });
+      });
+
+      // Create Boats #7..#10 for Offshore Mooring Buoys
+      WATER_BUOYS.forEach((b, idx) => {
+        boats.push({
+          id: b.id,
+          label: b.label,
+          zone: "buoy",
+          buoyX: b.buoyX,
+          buoyY: b.buoyY,
+          targetX: b.boatX,
+          targetY: b.boatY,
+          x: 1170 + idx * 65,
+          y: b.boatY,
+          state: "arriving",
+          chargePct: 15,
+          assignedRobot: null
+        });
+      });
+
+      // Create 2 Wheeled Dock Robots on the Pier (start at Land Socket X=232, Y=163 / 183)
+      wheeledRobots = [
+        {
+          name: "Wheeled Robot 1",
+          x: 232,
+          y: 164,
+          homeX: 232,
+          homeY: 164,
+          batteryPct: 100,
+          state: "idle", // idle -> moving_to_boat -> charging_boat -> returning -> recharging_at_socket
+          targetBoat: null
+        },
+        {
+          name: "Wheeled Robot 2",
+          x: 232,
+          y: 182,
+          homeX: 232,
+          homeY: 182,
+          batteryPct: 100,
+          state: "idle",
+          targetBoat: null
+        }
+      ];
+
+      // Create 2 Floating USV Battery Drones in Water (start at Water Socket Buoy B X=248, Y=450 / 495)
+      usvDrones = [
+        {
+          name: "USV Drone 1",
+          x: 250,
+          y: 452,
+          homeX: 250,
+          homeY: 452,
+          batteryPct: 100,
+          state: "idle",
+          targetBoat: null
+        },
+        {
+          name: "USV Drone 2",
+          x: 250,
+          y: 492,
+          homeX: 250,
+          homeY: 492,
+          batteryPct: 100,
+          state: "idle",
+          targetBoat: null
+        }
+      ];
+
+      renderStaticSlipsAndBuoys();
+    }
+
+    function renderStaticSlipsAndBuoys() {
+      const layer = document.getElementById("slipsAndBuoysLayer");
+      let html = "";
+
+      // Draw 6 Pier Slip stalls & wooden finger docks
+      PIER_SLIPS.forEach(s => {
+        const fingerY = s.side === "north" ? 108 : 198;
+        html += `
+          <!-- Finger dock post -->
+          <rect x="${s.slipX - 42}" y="${fingerY}" width="6" height="40" rx="2" fill="#94a3b8" />
+          <rect x="${s.slipX + 36}" y="${fingerY}" width="6" height="40" rx="2" fill="#94a3b8" />
+          <!-- Slip parking box -->
+          <rect x="${s.slipX - 34}" y="${s.slipY - 16}" width="68" height="32" rx="6"
+                fill="none" stroke="#38bdf8" stroke-opacity="0.35" stroke-dasharray="4 4" />
+        `;
+      });
+
+      // Draw 4 Stationary Mooring Buoys (Buoy A) in Open Water
+      WATER_BUOYS.forEach(b => {
+        html += `
+          <!-- Anchor mooring line -->
+          <line x1="${b.buoyX}" y1="${b.buoyY}" x2="${b.boatX - 34}" y2="${b.boatY}"
+                stroke="#cbd5e1" stroke-width="2" stroke-dasharray="3 3" />
+          <!-- Buoy A outer ring -->
+          <circle cx="${b.buoyX}" cy="${b.buoyY}" r="14" fill="#0f172a" stroke="#fbbf24" stroke-width="3" />
+          <circle cx="${b.buoyX}" cy="${b.buoyY}" r="5" fill="#fbbf24" />
+          <text x="${b.buoyX}" y="${b.buoyY - 19}" text-anchor="middle" fill="#fde68a" font-size="12" font-weight="bold">
+            Buoy A
+          </text>
+        `;
+      });
+
+      layer.innerHTML = html;
+    }
+
+    function stepSimulation() {
+      const dt = 0.22 * simSpeed;
+
+      // 1. Move arriving boats into their slips / buoys
+      boats.forEach(b => {
+        if (b.state === "arriving") {
+          const dx = b.targetX - b.x;
+          if (Math.abs(dx) > 2.5) {
+            b.x += Math.sign(dx) * Math.min(Math.abs(dx), 2.6 * dt);
+          } else {
+            b.x = b.targetX;
+            b.state = "waiting";
+            pushLog(`${b.label} docked and requested autonomous charge.`);
+          }
+        }
+      });
+
+      // 2. Dispatch & update Wheeled Robots on Pier (Zone A: Boats #1..#6)
+      wheeledRobots.forEach(r => {
+        if (r.state === "idle") {
+          // If battery low, recharge at socket first
+          if (r.batteryPct < 45) {
+            r.state = "recharging_at_socket";
+            return;
+          }
+          // Find next waiting pier boat
+          const candidate = boats.find(b => b.zone === "pier" && b.state === "waiting" && !b.assignedRobot);
+          if (candidate) {
+            candidate.assignedRobot = r;
+            r.targetBoat = candidate;
+            r.state = "moving_to_boat";
+            pushLog(`${r.name} dispatched along pier walkway to ${candidate.label}.`);
+          }
+        } else if (r.state === "moving_to_boat") {
+          const b = r.targetBoat;
+          const dx = b.robotStopX - r.x;
+          if (Math.abs(dx) > 3) {
+            r.x += Math.sign(dx) * Math.min(Math.abs(dx), 3.0 * dt);
+          } else {
+            r.x = b.robotStopX;
+            r.state = "charging_boat";
+            b.state = "charging";
+            pushLog(`${r.name} plugged into ${b.label} on the pier.`);
+          }
+        } else if (r.state === "charging_boat") {
+          const b = r.targetBoat;
+          b.chargePct = Math.min(100, b.chargePct + 0.65 * dt);
+          r.batteryPct = Math.max(15, r.batteryPct - 0.35 * dt);
+          if (b.chargePct >= 100) {
+            b.state = "charged";
+            r.targetBoat = null;
+            // Check if another pier boat is waiting AND robot still has >= 45% battery
+            const nextBoat = r.batteryPct >= 45
+              ? boats.find(nb => nb.zone === "pier" && nb.state === "waiting" && !nb.assignedRobot)
+              : null;
+            if (nextBoat) {
+              nextBoat.assignedRobot = r;
+              r.targetBoat = nextBoat;
+              r.state = "moving_to_boat";
+              pushLog(`${b.label} is 100% charged! ${r.name} moving directly to ${nextBoat.label}.`);
+            } else {
+              r.state = "returning";
+              pushLog(`${b.label} is 100% charged! ${r.name} returning to Shore Socket.`);
+            }
+          }
+        } else if (r.state === "returning") {
+          const dx = r.homeX - r.x;
+          if (Math.abs(dx) > 3) {
+            r.x += Math.sign(dx) * Math.min(Math.abs(dx), 3.2 * dt);
+          } else {
+            r.x = r.homeX;
+            r.state = r.batteryPct < 98 ? "recharging_at_socket" : "idle";
+          }
+        } else if (r.state === "recharging_at_socket") {
+          r.batteryPct = Math.min(100, r.batteryPct + 0.9 * dt);
+          if (r.batteryPct >= 100) {
+            r.state = "idle";
+            pushLog(`${r.name} recharged to 100% at Shore Socket.`);
+          }
+        }
+      });
+
+      // 3. Dispatch & update Floating USV Drones in Open Water (Zone B: Boats #7..#10)
+      usvDrones.forEach(d => {
+        if (d.state === "idle") {
+          if (d.batteryPct < 45) {
+            d.state = "recharging_at_socket";
+            return;
+          }
+          const candidate = boats.find(b => b.zone === "buoy" && b.state === "waiting" && !b.assignedRobot);
+          if (candidate) {
+            candidate.assignedRobot = d;
+            d.targetBoat = candidate;
+            d.state = "moving_to_boat";
+            pushLog(`${d.name} undocked from Buoy B -> swimming to ${candidate.label}'s Buoy A.`);
+          }
+        } else if (d.state === "moving_to_boat") {
+          const b = d.targetBoat;
+          // Drone docks at the left edge of Buoy A
+          const destX = b.buoyX - 22;
+          const destY = b.buoyY;
+          const dx = destX - d.x;
+          const dy = destY - d.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 3) {
+            d.x += (dx / dist) * Math.min(dist, 2.8 * dt);
+            d.y += (dy / dist) * Math.min(dist, 2.8 * dt);
+          } else {
+            d.x = destX;
+            d.y = destY;
+            d.state = "charging_boat";
+            b.state = "charging";
+            pushLog(`${d.name} inductively coupled to Buoy A -> charging ${b.label}.`);
+          }
+        } else if (d.state === "charging_boat") {
+          const b = d.targetBoat;
+          b.chargePct = Math.min(100, b.chargePct + 0.65 * dt);
+          d.batteryPct = Math.max(15, d.batteryPct - 0.42 * dt);
+          if (b.chargePct >= 100) {
+            b.state = "charged";
+            d.targetBoat = null;
+            const nextBoat = d.batteryPct >= 45
+              ? boats.find(nb => nb.zone === "buoy" && nb.state === "waiting" && !nb.assignedRobot)
+              : null;
+            if (nextBoat) {
+              nextBoat.assignedRobot = d;
+              d.targetBoat = nextBoat;
+              d.state = "moving_to_boat";
+              pushLog(`${b.label} 100% charged! ${d.name} sailing to ${nextBoat.label}.`);
+            } else {
+              d.state = "returning";
+              pushLog(`${b.label} 100% charged! ${d.name} returning to Shore Socket (Buoy B).`);
+            }
+          }
+        } else if (d.state === "returning") {
+          const dx = d.homeX - d.x;
+          const dy = d.homeY - d.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 3) {
+            d.x += (dx / dist) * Math.min(dist, 3.0 * dt);
+            d.y += (dy / dist) * Math.min(dist, 3.0 * dt);
+          } else {
+            d.x = d.homeX;
+            d.y = d.homeY;
+            d.state = d.batteryPct < 98 ? "recharging_at_socket" : "idle";
+          }
+        } else if (d.state === "recharging_at_socket") {
+          d.batteryPct = Math.min(100, d.batteryPct + 0.85 * dt);
+          if (d.batteryPct >= 100) {
+            d.state = "idle";
+            pushLog(`${d.name} recharged at Shore Water Socket (Buoy B).`);
+          }
+        }
+      });
+
+      // Update counter badge
+      const chargedCount = boats.filter(b => b.state === "charged").length;
+      document.getElementById("boatsChargedCounter").textContent = `Boats Fully Charged: ${chargedCount} / 10`;
+    }
+
+    function renderDynamicLayers() {
+      const boatsLayer = document.getElementById("boatsLayer");
+      const robotsLayer = document.getElementById("robotsLayer");
+      const cablesLayer = document.getElementById("chargingCablesLayer");
+
+      let boatsHtml = "";
+      let robotsHtml = "";
+      let cablesHtml = "";
+
+      // 1. Render all 10 Boats
+      boats.forEach(b => {
+        let hullColor = "#ef4444"; // Red = low battery
+        let statusLabel = "LOW";
+        if (b.state === "charging") {
+          hullColor = "#f59e0b"; // Amber = charging
+          statusLabel = "⚡ " + Math.round(b.chargePct) + "%";
+        } else if (b.state === "charged") {
+          hullColor = "#10b981"; // Green = charged
+          statusLabel = "✓ FULL";
+        } else if (b.state === "waiting") {
+          statusLabel = "CALLING";
+        }
+
+        // Pulse ring when waiting for robot
+        if (b.state === "waiting") {
+          boatsHtml += `
+            <circle cx="${b.x}" cy="${b.y}" r="22" fill="none" stroke="#f43f5e" stroke-width="2" class="pulse-ring" />
+          `;
+        }
+
+        // Boat shape (sleek bow pointing left toward dock/buoy)
+        boatsHtml += `
+          <g transform="translate(${b.x}, ${b.y})">
+            <path d="M -32 0 L -18 -13 L 28 -13 Q 34 -13, 34 -7 L 34 7 Q 34 13, 28 13 L -18 13 Z"
+                  fill="#0f172a" stroke="${hullColor}" stroke-width="3" />
+            <!-- Battery fill bar inside boat -->
+            <rect x="-14" y="-8" width="40" height="16" rx="3" fill="#1e293b" />
+            <rect x="-14" y="-8" width="${Math.round(40 * (b.chargePct / 100))}" height="16" rx="3" fill="${hullColor}" />
+            <text x="6" y="4" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="bold">
+              ${statusLabel}
+            </text>
+            <text x="0" y="${b.zone === 'pier' && b.side === 'north' ? -20 : 27}" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="bold">
+              ${b.label}
+            </text>
+          </g>
+        `;
+      });
+
+      // 2. Render Wheeled Robots on Pier + Active Charging Cables
+      wheeledRobots.forEach(r => {
+        if (r.state === "charging_boat" && r.targetBoat) {
+          cablesHtml += `
+            <line x1="${r.x}" y1="${r.y}" x2="${r.targetBoat.x}" y2="${r.targetBoat.y}"
+                  stroke="#38bdf8" stroke-width="4" class="energy-flow-line" />
+          `;
+        } else if (r.state === "recharging_at_socket") {
+          cablesHtml += `
+            <line x1="225" y1="${r.y}" x2="${r.x}" y2="${r.y}"
+                  stroke="#fbbf24" stroke-width="3.5" class="energy-flow-line" />
+          `;
+        }
+
+        robotsHtml += `
+          <g transform="translate(${r.x}, ${r.y})">
+            <!-- 4 Wheels -->
+            <rect x="-15" y="-11" width="7" height="3" rx="1" fill="#0f172a" />
+            <rect x="8" y="-11" width="7" height="3" rx="1" fill="#0f172a" />
+            <rect x="-15" y="8" width="7" height="3" rx="1" fill="#0f172a" />
+            <rect x="8" y="8" width="7" height="3" rx="1" fill="#0f172a" />
+            <!-- Robot Chassis -->
+            <rect x="-16" y="-8" width="32" height="16" rx="5" fill="#0284c7" stroke="#e0f2fe" stroke-width="2" />
+            <text x="0" y="4" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="bold">
+              R
+            </text>
+          </g>
+        `;
+      });
+
+      // 3. Render Floating USV Drones in Water + Inductive Wave Transfer
+      usvDrones.forEach(d => {
+        if (d.state === "charging_boat" && d.targetBoat) {
+          const b = d.targetBoat;
+          cablesHtml += `
+            <!-- Wireless Inductive Coupling Glow from USV -> Buoy A -> Boat -->
+            <circle cx="${b.buoyX}" cy="${b.buoyY}" r="18" fill="none" stroke="#34d399" stroke-width="2.5" class="pulse-ring" />
+            <line x1="${d.x + 18}" y1="${d.y}" x2="${b.buoyX}" y2="${b.buoyY}"
+                  stroke="#34d399" stroke-width="4" class="energy-flow-line" />
+            <line x1="${b.buoyX}" y1="${b.buoyY}" x2="${b.x - 30}" y2="${b.y}"
+                  stroke="#fbbf24" stroke-width="4" class="energy-flow-line" />
+          `;
+        } else if (d.state === "recharging_at_socket") {
+          cablesHtml += `
+            <line x1="238" y1="${d.y}" x2="${d.x - 16}" y2="${d.y}"
+                  stroke="#34d399" stroke-width="4" class="energy-flow-line" />
+          `;
+        }
+
+        robotsHtml += `
+          <g transform="translate(${d.x}, ${d.y})">
+            <!-- Catamaran twin hulls -->
+            <rect x="-20" y="-12" width="40" height="6" rx="3" fill="#059669" stroke="#a7f3d0" stroke-width="1.5" />
+            <rect x="-20" y="6" width="40" height="6" rx="3" fill="#059669" stroke="#a7f3d0" stroke-width="1.5" />
+            <!-- Center battery deck -->
+            <rect x="-15" y="-8" width="30" height="16" rx="4" fill="#065f46" stroke="#34d399" stroke-width="2" />
+            <text x="0" y="4" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="bold">
+              USV
+            </text>
+          </g>
+        `;
+      });
+
+      cablesLayer.innerHTML = cablesHtml;
+      boatsLayer.innerHTML = boatsHtml;
+      robotsLayer.innerHTML = robotsHtml;
+    }
+
+    function animate() {
+      if (isPlaying) {
+        stepSimulation();
+        renderDynamicLayers();
+      }
+      requestAnimationFrame(animate);
+    }
+
+    function togglePlay() {
+      isPlaying = !isPlaying;
+      document.getElementById("btnPlayPause").textContent = isPlaying ? "⏸ Pause Animation" : "▶ Play Animation";
+    }
+
+    function resetAndSendBoats() {
+      pushLog("New wave of 10 electric boats arriving at the marina!");
+      initSimulation();
+      if (!isPlaying) togglePlay();
+    }
+
+    function toggleSolar() {
+      solarOn = !solarOn;
+      const btn = document.getElementById("btnSolar");
+      const flowLine = document.getElementById("solarFlowLine");
+      const label = document.getElementById("solarStatusLabel");
+      const sun = document.getElementById("sunIcon");
+      if (solarOn) {
+        btn.textContent = "☀️ Solar Charging: ON";
+        btn.className = "px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-sm transition";
+        flowLine.style.display = "block";
+        label.textContent = "Solar Canopy (Active)";
+        sun.setAttribute("fill", "#fbbf24");
+        pushLog("Solar Canopy activated: feeding clean solar power into Shore Sockets.");
+      } else {
+        btn.textContent = "🌙 Solar Charging: OFF (Grid Only)";
+        btn.className = "px-3.5 py-2 rounded-xl bg-slate-600 hover:bg-slate-700 text-white text-xs font-bold shadow-sm transition";
+        flowLine.style.display = "none";
+        label.textContent = "Solar Canopy (Night / Off)";
+        sun.setAttribute("fill", "#64748b");
+        pushLog("Night / Grid Mode: Shore Sockets drawing off-peak grid power.");
+      }
+    }
+
+    function toggleSpeed() {
+      simSpeed = simSpeed === 1 ? 2 : (simSpeed === 2 ? 3 : 1);
+      document.getElementById("btnSpeed").textContent = `⚡ Speed: ${simSpeed}x`;
+    }
+
+    initSimulation();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

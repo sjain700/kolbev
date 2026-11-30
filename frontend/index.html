@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kolbev / Molbev — Marina Electrification Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex items-center justify-center p-6">
+  <main class="max-w-3xl w-full space-y-6">
+    <header class="space-y-2">
+      <p class="text-xs uppercase tracking-widest text-emerald-400 font-semibold">MarineKolbevCharge (Molbev)</p>
+      <h1 class="text-3xl font-bold">Marina Electrification Simulator Prototypes</h1>
+      <p class="text-slate-400 text-sm">
+        Interactive dashboards, top-down visual simulation, and FastAPI backend documentation.
+      </p>
+    </header>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      <a href="./molbev_simulator_ui_v2.html"
+         class="block rounded-xl border border-slate-800 bg-slate-900 p-5 hover:border-blue-500 transition">
+        <div class="text-xs font-semibold text-blue-400 mb-1">Interactive Dashboard v2</div>
+        <h2 class="text-lg font-semibold mb-1">Molbev Simulator UI v2</h2>
+        <p class="text-xs text-slate-400">
+          Marina selector, editable inputs, 3 Priority Modes (Revenue, Green Energy, Boat Recharging),
+          Pier-Length CAPEX card, dynamic SVG Sankey, and live Pydantic JSON preview.
+        </p>
+      </a>
+
+      <a href="./marina_intelligence_orchestrator_dashboard.html"
+         class="block rounded-xl border border-slate-800 bg-slate-900 p-5 hover:border-emerald-500 transition">
+        <div class="text-xs font-semibold text-emerald-400 mb-1">Interactive Dashboard v1</div>
+        <h2 class="text-lg font-semibold mb-1">Orchestrator Dashboard v1</h2>
+        <p class="text-xs text-slate-400">
+          Marina layout map animation, hourly demand vs. grid-shaving curves, Priority Dial,
+          CAPEX comparison, and CO₂ ledger.
+        </p>
+      </a>
+
+      <a href="./molbev_visual_working_simulation.html"
+         class="block rounded-xl border border-slate-800 bg-slate-900 p-5 hover:border-amber-500 transition">
+        <div class="text-xs font-semibold text-amber-400 mb-1">Visual Mental Model</div>
+        <h2 class="text-lg font-semibold mb-1">10-Boat Working Simulation</h2>
+        <p class="text-xs text-slate-400">
+          Top-down animated marina showing wheeled dock robots (Boats #1–#6) and floating USV
+          drones (Boats #7–#10) operating with shore base stations and Buoy A/B moorings.
+        </p>
+      </a>
+
+      <a href="/docs"
+         class="block rounded-xl border border-slate-800 bg-slate-900 p-5 hover:border-purple-500 transition">
+        <div class="text-xs font-semibold text-purple-400 mb-1">Backend API</div>
+        <h2 class="text-lg font-semibold mb-1">FastAPI Swagger UI (/docs)</h2>
+        <p class="text-xs text-slate-400">
+          Interactive OpenAPI documentation when running via <code>uvicorn backend.app:app</code>.
+        </p>
+      </a>
+    </div>
+  </main>
+</body>
+</html>

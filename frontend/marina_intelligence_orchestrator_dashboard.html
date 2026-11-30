@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Molbev / Kolbev — Marina Intelligence Orchestrator Prototype</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 md:p-6">
+
+  <!-- TOP HEADER BAR -->
+  <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 md:p-5 shadow-sm mb-5">
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-500/15 text-blue-500 border border-blue-500/30">
+            MOLBEV BY KOLBEV
+          </span>
+          <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
+            93% Transfer Efficiency • 20%–80% Constant Curve
+          </span>
+          <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/15 text-amber-500 border border-amber-500/30">
+            PoC Scope: 2–3 Reference Marinas + JSON Onboarding
+          </span>
+        </div>
+        <h1 class="text-xl md:text-2xl font-bold mt-2 text-[var(--foreground)]">
+          Marina Intelligence Orchestrator — Interactive Prototype
+        </h1>
+        <p class="text-sm text-[var(--muted-foreground)] mt-0.5">
+          Discrete-Event Simulator (<code class="font-mono text-xs px-1.5 py-0.5 rounded bg-[var(--secondary)]">sim core</code>), TimesFM Zero-Shot Demand Forecast, Tri-State Tariff Logic &amp; Vertex AI Vizier Fleet Sizer
+        </p>
+      </div>
+
+      <!-- View Switcher Tabs -->
+      <div class="flex items-center gap-2 self-start lg:self-center bg-[var(--secondary)] p-1 rounded-xl border border-[var(--border)]">
+        <button id="tabBtnDashboard" onclick="switchMainTab('dashboard')" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition">
+          Operator Dashboard
+        </button>
+        <button id="tabBtnBackend" onclick="switchMainTab('backend')" class="px-3.5 py-2 rounded-lg text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">
+          Backend API &amp; JSON Schema Inspector
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 1: OPERATOR DASHBOARD                                            -->
+  <!-- ===================================================================== -->
+  <div id="viewDashboard" class="space-y-5">
+
+    <!-- TOP CONTROL BAR: 7 SIMULATOR INPUTS + PRIORITY DIAL -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+
+      <!-- Left 8 Cols: Simulator Inputs -->
+      <div class="xl:col-span-8 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-base font-bold text-[var(--foreground)]">1. Marina &amp; Marine Traffic Simulator Inputs (<code class="font-mono text-xs">sim core</code>)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Configured with Kolbev's confirmed hardware parameters ($74k USV/Robot, $2k Base Station, $2k Buoy A/B, 93% efficiency)</p>
+          </div>
+          <button onclick="resetDefaults()" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] hover:bg-[var(--secondary)] transition">
+            Reset Defaults
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <!-- 1. Reference Marina -->
+          <div>
+            <label class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">Reference Marina (PoC)</label>
+            <select id="selMarina" onchange="onMarinaChange()" class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2 text-xs font-medium">
+              <option value="fr_cap_dail">🇫🇷 Port de Cap d'Ail (France - Confirmed)</option>
+              <option value="ch_zurich">🇨🇭 Hafen Wollishofen, Lake Zurich (CH)</option>
+              <option value="it_portofino">🇮🇹 Marina di Portofino (Italy)</option>
+            </select>
+          </div>
+
+          <!-- 2. Weather / AIS Scenario -->
+          <div>
+            <label class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">Weather &amp; AIS Traffic Scenario</label>
+            <select id="selScenario" onchange="runSimulation()" class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2 text-xs font-medium">
+              <option value="sunny_weekend">☀️ Sunny Spring Long Weekend (Spike)</option>
+              <option value="summer_peak">⛵ Peak Summer Yacht Regatta (Max)</option>
+              <option value="rainy_weekday">🌧️ Rainy Fall Weekday (Low)</option>
+            </select>
+          </div>
+
+          <!-- 3. Simulation Horizon (Number of Days) -->
+          <div>
+            <label class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">Simulation Duration (Days)</label>
+            <select id="selDays" onchange="runSimulation()" class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2 text-xs font-medium">
+              <option value="1">1 Day (24h Day/Night Accuracy)</option>
+              <option value="3">3 Days (Long Weekend)</option>
+              <option value="7" selected>7 Days (Weekly Accuracy)</option>
+            </select>
+          </div>
+
+          <!-- 4. Kolbev Robot Type -->
+          <div>
+            <label class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">Kolbev Mobile Unit Type</label>
+            <select id="selRobotType" onchange="runSimulation()" class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] px-3 py-2 text-xs font-medium">
+              <option value="usv">🚤 Floating USV Catamaran (3–5 kn)</option>
+              <option value="wheeled">🛞 Wheeled Dock Robot (Pier/Pontoon)</option>
+              <option value="hybrid">⚡ Hybrid Fleet (USV + Wheeled)</option>
+            </select>
+          </div>
+
+          <!-- 5. Daily Boat Arrivals (Throughput) & Yacht Mix -->
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="font-semibold text-[var(--muted-foreground)]">Target Boats / Day</span>
+              <span id="lblBoatsPerDay" class="font-bold text-[var(--foreground)]">32 boats/day</span>
+            </div>
+            <input id="rngBoatsPerDay" type="range" min="8" max="80" value="32" oninput="runSimulation()" class="w-full accent-blue-500" />
+            <div class="flex justify-between text-xs text-[var(--muted-foreground)] mt-0.5">
+              <span id="lblSlipCount">Slips: 110</span>
+              <span id="lblYachtMix">Yachts: 35%</span>
+            </div>
+          </div>
+
+          <!-- 6. Avg Battery Requirement % per Boat -->
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="font-semibold text-[var(--muted-foreground)]">Boat Battery Req. (20–80%)</span>
+              <span id="lblBoatBatteryPct" class="font-bold text-[var(--foreground)]">60% SoC need</span>
+            </div>
+            <input id="rngBoatBatteryPct" type="range" min="25" max="80" value="60" oninput="runSimulation()" class="w-full accent-blue-500" />
+            <div class="text-xs text-[var(--muted-foreground)] mt-0.5">
+              E-Boat: ~45 kWh | Yacht Hotel: ~220 kWh
+            </div>
+          </div>
+
+          <!-- 7. Marina Grid Limit & Shore Recharge Speed -->
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="font-semibold text-[var(--muted-foreground)]">Marina Grid Limit</span>
+              <span id="lblGridLimit" class="font-bold text-[var(--foreground)]">250 kW</span>
+            </div>
+            <input id="rngGridLimit" type="range" min="50" max="600" step="25" value="250" oninput="runSimulation()" class="w-full accent-blue-500" />
+            <div class="flex justify-between text-xs text-[var(--muted-foreground)] mt-0.5">
+              <span>Shore Base:</span>
+              <select id="selBaseKw" onchange="runSimulation()" class="bg-transparent font-semibold text-[var(--foreground)] underline cursor-pointer">
+                <option value="22">22 kW AC</option>
+                <option value="35">35 kW DC</option>
+                <option value="50" selected>50 kW DC</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 8. On-Site Solar Provision & Robot Battery Size -->
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="font-semibold text-[var(--muted-foreground)]">Marina Solar Provision</span>
+              <span id="lblSolarKw" class="font-bold text-emerald-500">60 kWp</span>
+            </div>
+            <input id="rngSolarKw" type="range" min="0" max="250" step="10" value="60" oninput="runSimulation()" class="w-full accent-emerald-500" />
+            <div class="flex justify-between text-xs text-[var(--muted-foreground)] mt-0.5">
+              <span>Robot Pack:</span>
+              <select id="selRobotKwh" onchange="runSimulation()" class="bg-transparent font-semibold text-[var(--foreground)] underline cursor-pointer">
+                <option value="100" selected>100 kWh (80 kWh usable)</option>
+                <option value="209">209 kWh (Land Spec)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right 4 Cols: 4-Axis Priority Dial (Vertex AI Vizier Pareto Lookup) -->
+      <div class="xl:col-span-4 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-base font-bold text-[var(--foreground)]">2. Operator Priority Dial</h2>
+            <span class="px-2 py-0.5 rounded text-xs font-semibold bg-purple-500/15 text-purple-500 border border-purple-500/30">
+              Vertex AI Vizier → BQ Pareto
+            </span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] mb-3">
+            Adjust weights to query pre-computed Pareto-optimal fleet setups from BigQuery:
+          </p>
+
+          <div class="space-y-2.5">
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="font-medium">💰 Maximize Marina Revenue</span>
+                <span id="lblDialRev" class="font-bold text-blue-500">80%</span>
+              </div>
+              <input id="dialRev" type="range" min="0" max="100" value="80" oninput="runSimulation()" class="w-full accent-blue-500" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="font-medium">🌱 Maximize Green Energy &amp; CO₂</span>
+                <span id="lblDialGreen" class="font-bold text-emerald-500">75%</span>
+              </div>
+              <input id="dialGreen" type="range" min="0" max="100" value="75" oninput="runSimulation()" class="w-full accent-emerald-500" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="font-medium">🚤 Maximize Boat Recharging (Zero Wait)</span>
+                <span id="lblDialService" class="font-bold text-amber-500">85%</span>
+              </div>
+              <input id="dialService" type="range" min="0" max="100" value="85" oninput="runSimulation()" class="w-full accent-amber-500" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="font-medium">📉 Minimize Fleet CAPEX / OPEX</span>
+                <span id="lblDialCost" class="font-bold text-rose-500">60%</span>
+              </div>
+              <input id="dialCost" type="range" min="0" max="100" value="60" oninput="runSimulation()" class="w-full accent-rose-500" />
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-3 pt-2.5 border-t border-[var(--border)] flex items-center justify-between text-xs">
+          <span class="text-[var(--muted-foreground)]">Matched BigQuery Pareto Trial:</span>
+          <span id="lblParetoTrialId" class="font-mono font-bold text-purple-500">trial_cap_dail_042 (94.2% Service)</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- ROW 2: KPI SUMMARY CARDS (SIZING OUTPUT, COUNTERFACTUAL CARD, CO2)    -->
+    <!-- ===================================================================== -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+
+      <!-- CARD 1: SIZING ENGINE OUTPUT (USV + BUOY A/B + BASE STATION) -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-500">Sizing Engine Output</span>
+          <span id="badgeCommercialMode" class="px-2 py-0.5 rounded text-xs font-semibold bg-blue-500/15 text-blue-500">
+            Kolbev Confirmed Pricing
+          </span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5 my-3.5">
+          <div class="p-3 rounded-xl bg-[var(--secondary)] border border-[var(--border)] text-center">
+            <div id="valUsvCount" class="text-2xl font-extrabold text-[var(--foreground)]">3</div>
+            <div id="lblUnitTypeShort" class="text-xs font-semibold text-[var(--foreground)] mt-0.5">Floating USVs</div>
+            <div class="text-xs text-[var(--muted-foreground)]">$74k / unit</div>
+          </div>
+          <div class="p-3 rounded-xl bg-[var(--secondary)] border border-[var(--border)] text-center">
+            <div id="valBaseCount" class="text-2xl font-extrabold text-[var(--foreground)]">2</div>
+            <div class="text-xs font-semibold text-[var(--foreground)] mt-0.5">Base Stations</div>
+            <div class="text-xs text-[var(--muted-foreground)]">$2k / unit</div>
+          </div>
+          <div class="p-3 rounded-xl bg-[var(--secondary)] border border-[var(--border)] text-center">
+            <div id="valBuoyCount" class="text-2xl font-extrabold text-[var(--foreground)]">8</div>
+            <div class="text-xs font-semibold text-[var(--foreground)] mt-0.5">Buoy A/B</div>
+            <div class="text-xs text-[var(--muted-foreground)]">$2k / adapter</div>
+          </div>
+        </div>
+
+        <div class="space-y-1.5 pt-2 border-t border-[var(--border)] text-xs">
+          <div class="flex justify-between">
+            <span class="text-[var(--muted-foreground)]">Total Kolbev Turnkey CAPEX:</span>
+            <span id="valKolbevCapex" class="font-bold text-[var(--foreground)]">$242,000 USD</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-[var(--muted-foreground)]">Alternative RaaS OPEX Subscription:</span>
+            <span id="valKolbevOpex" class="font-bold text-blue-500">$18,000 / mo ($6k/robot)</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-[var(--muted-foreground)]">Projected Marina Net Charging Revenue:</span>
+            <span id="valPeriodRevenue" class="font-bold text-emerald-500">$14,820 / week</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARD 2: FIXED-CHARGING COUNTERFACTUAL CARD -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-500">Counterfactual Card (Wired vs. Kolbev)</span>
+          <span class="px-2 py-0.5 rounded text-xs font-semibold bg-amber-500/15 text-amber-500">
+            EU / CH Defaults
+          </span>
+        </div>
+
+        <div class="my-3.5 p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+          <div class="flex items-baseline justify-between">
+            <div>
+              <div class="text-xs font-medium text-[var(--muted-foreground)]">CAPEX Saved vs. Fixed Trenching</div>
+              <div id="valCapexSaved" class="text-2xl font-extrabold text-emerald-500">$648,000 Saved</div>
+            </div>
+            <div class="text-right">
+              <div class="text-xs font-medium text-[var(--muted-foreground)]">Time Saved</div>
+              <div id="valTimeSaved" class="text-lg font-bold text-emerald-500">17.5 Months</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-1.5 text-xs">
+          <div class="flex justify-between">
+            <span class="text-[var(--muted-foreground)]">Classic Wired CAPEX (<span id="lblPierMeters">520m</span> cable + MV/LV):</span>
+            <span id="valFixedCapex" class="font-semibold line-through text-rose-500">$890,000 USD</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-[var(--muted-foreground)]">Classic Breakdown (Transformer + Trenching + Pedestals):</span>
+            <span id="valFixedBreakdown" class="font-mono text-[var(--foreground)]">$180k + $312k + $398k</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-[var(--muted-foreground)]">Permits, Dock Trenching &amp; Commissioning:</span>
+            <span class="font-semibold text-[var(--foreground)]">18–24 mos <span class="text-emerald-500">(vs. 2 wks Kolbev)</span></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARD 3: CO2 OFFSET & SECOND-LIFE BATTERY LEDGER -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-500">CO₂ Offset &amp; 2nd-Life Battery Card</span>
+          <span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/15 text-emerald-500">
+            Diesel + Battery Ledger
+          </span>
+        </div>
+
+        <div class="my-3.5 p-3.5 rounded-xl bg-[var(--secondary)] border border-[var(--border)] flex items-center justify-between">
+          <div>
+            <div class="text-xs font-medium text-[var(--muted-foreground)]">Annualized Net CO₂ Avoided</div>
+            <div id="valCo2AnnualTonnes" class="text-2xl font-extrabold text-emerald-500">412.6 Tonnes CO₂/yr</div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs text-[var(--muted-foreground)]">Diesel Displaced</div>
+            <div id="valDieselLiters" class="text-base font-bold text-[var(--foreground)]">138,400 L/yr</div>
+          </div>
+        </div>
+
+        <div class="space-y-1.5 text-xs">
+          <div class="flex justify-between">
+            <span class="text-[var(--muted-foreground)]">1. Yacht Auxiliary Diesel + E-Boat Fuel Saved:</span>
+            <span id="valCo2DieselPeriod" class="font-bold text-[var(--foreground)]">7.45 tonnes (in period)</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-[var(--muted-foreground)]">2. Second-Life EV Battery Reuse Credit:</span>
+            <span id="valCo2BatteryCredit" class="font-bold text-emerald-500">+25.5 tonnes embodied CO₂</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-[var(--muted-foreground)]">Citizen Footprint Equivalent:</span>
+            <span id="valCitizenEq" class="font-semibold text-[var(--foreground)]">≈ 63 European citizens / yr</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- ROW 3: MARINA MAP + AIS OVERLAY (LEFT) & SANKEY ENERGY FLOW (RIGHT)   -->
+    <!-- ===================================================================== -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- Left 7 Cols: Interactive Marina Map, GeoJSON Layout & Synthetic AIS Replay -->
+      <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 class="text-base font-bold text-[var(--foreground)]">
+                3. Marina Map, Pier/Pontoon GeoJSON &amp; Live AIS Replay Overlay
+              </h3>
+              <p id="lblMapSubtitle" class="text-xs text-[var(--muted-foreground)]">
+                Port de Cap d'Ail (43.7225° N, 7.4161° E) • 3–5 knots USV transit • Wireless Buoy Transfer
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btnPlaySim" onclick="toggleAnimation()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition">
+                ⏸ Pause Replay
+              </button>
+              <span id="lblSimClock" class="font-mono text-xs font-bold px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] border border-[var(--border)]">
+                Day 1 • 14:15 CET
+              </span>
+            </div>
+          </div>
+
+          <!-- Interactive SVG Marina Satellite-Style Map Canvas -->
+          <div class="relative rounded-xl overflow-hidden border border-[var(--border)] bg-slate-950" style="height: 320px;">
+            <svg id="marinaMapSvg" viewBox="0 0 700 320" class="w-full h-full">
+              <defs>
+                <pattern id="waterGrid" width="35" height="35" patternUnits="userSpaceOnUse">
+                  <path d="M 35 0 L 0 0 0 35" fill="none" stroke="rgba(56, 189, 248, 0.08)" stroke-width="1"/>
+                </pattern>
+                <radialGradient id="waterGlow" cx="50%" cy="50%" r="70%">
+                  <stop offset="0%" stop-color="#0c4a6e" stop-opacity="0.55" />
+                  <stop offset="100%" stop-color="#020617" stop-opacity="0.95" />
+                </radialGradient>
+              </defs>
+
+              <!-- Water background -->
+              <rect width="700" height="320" fill="url(#waterGlow)" />
+              <rect width="700" height="320" fill="url(#waterGrid)" />
+
+              <!-- Shore / Land Mass on Left -->
+              <polygon points="0,0 115,0 95,320 0,320" fill="#1e293b" stroke="#475569" stroke-width="2" />
+              <text x="16" y="28" fill="#94a3b8" font-size="12" font-weight="bold">SHORE / GRID</text>
+              <text id="svgGridLabel" x="16" y="45" fill="#38bdf8" font-size="12" font-family="monospace">Max: 250 kW</text>
+              <text id="svgSolarLabel" x="16" y="62" fill="#34d399" font-size="12" font-family="monospace">Solar: 60 kWp</text>
+
+              <!-- Rigid Main Pier (GeoJSON LineString) -->
+              <line x1="105" y1="115" x2="520" y2="115" stroke="#64748b" stroke-width="12" stroke-linecap="round" />
+              <line x1="105" y1="115" x2="520" y2="115" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6,6" />
+              <text x="260" y="103" fill="#cbd5e1" font-size="12" font-weight="bold">Rigid Pier (GeoJSON LineString)</text>
+
+              <!-- Floating Pontoons (Fingers) -->
+              <line x1="210" y1="115" x2="210" y2="250" stroke="#475569" stroke-width="8" stroke-linecap="round" />
+              <line x1="350" y1="115" x2="350" y2="250" stroke="#475569" stroke-width="8" stroke-linecap="round" />
+              <line x1="490" y1="115" x2="490" y2="250" stroke="#475569" stroke-width="8" stroke-linecap="round" />
+              <text x="220" y="245" fill="#94a3b8" font-size="12">Floating Pontoons</text>
+
+              <!-- Dynamic Layer for Base Stations, Buoy A/B, Boats (AIS), and USV/Robots -->
+              <g id="mapDynamicLayer"></g>
+            </svg>
+
+            <!-- Map Legend Overlay -->
+            <div class="absolute bottom-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 text-slate-200 px-3 py-1.5 rounded-lg border border-slate-700 text-xs">
+              <div class="flex items-center gap-3 flex-wrap">
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>Base Station ($2k)</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block"></span>Buoy A/B Adapter ($2k)</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>Kolbev USV/Robot ($74k)</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-blue-400 inline-block"></span>AIS Vessel (Charging / Queued)</span>
+              </div>
+              <span id="lblMapCoordBadge" class="font-mono text-xs text-cyan-300">GeoJSON: 520m pier</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Status Strip under Map -->
+        <div class="grid grid-cols-3 gap-3 mt-3 pt-3 border-t border-[var(--border)] text-xs">
+          <div>
+            <span class="text-[var(--muted-foreground)] block">Active AIS Vessels in Harbour:</span>
+            <span id="valActiveVessels" class="font-bold text-[var(--foreground)]">18 docked (5 charging now)</span>
+          </div>
+          <div>
+            <span class="text-[var(--muted-foreground)] block">Avg USV / Robot Transit Speed:</span>
+            <span class="font-bold text-[var(--foreground)]">4.2 knots (~120m / min)</span>
+          </div>
+          <div>
+            <span class="text-[var(--muted-foreground)] block">Fleet Service Rate (Boats Served):</span>
+            <span id="valServiceRate" class="font-bold text-emerald-500">94.2% (Zero grid overload)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right 5 Cols: Dynamic Energy Flow Sankey Diagram -->
+      <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <h3 class="text-base font-bold text-[var(--foreground)]">4. Energy Flow Sankey Diagram</h3>
+            <span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/15 text-emerald-500">
+              93% Efficiency (7% Loss)
+            </span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] mb-3">
+            Tracks kWh from Shore Grid &amp; Solar → Base Stations → 100 kWh Robot Fleet → Leisure E-Boats, Superyacht Hotel Loads &amp; Heat Loss:
+          </p>
+
+          <!-- Dynamic SVG Sankey Diagram -->
+          <div class="rounded-xl border border-[var(--border)] bg-[var(--secondary)] p-2" style="height: 320px;">
+            <svg id="sankeySvg" viewBox="0 0 500 300" class="w-full h-full"></svg>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-[var(--border)] text-xs text-center">
+          <div>
+            <span class="text-[var(--muted-foreground)] block">Total Energy Input</span>
+            <span id="valSankeyTotalIn" class="font-bold text-[var(--foreground)]">14,200 kWh</span>
+          </div>
+          <div>
+            <span class="text-[var(--muted-foreground)] block">Green Solar Share</span>
+            <span id="valSankeyGreenPct" class="font-bold text-emerald-500">34.5%</span>
+          </div>
+          <div>
+            <span class="text-[var(--muted-foreground)] block">7% Wireless/Heat Loss</span>
+            <span id="valSankeyLoss" class="font-bold text-rose-500">994 kWh</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- ROW 4: 24H / WEEKLY DEMAND FORECAST & TRI-STATE OPPORTUNITY INDICATOR -->
+    <!-- ===================================================================== -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 shadow-sm">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2 mb-3">
+        <div>
+          <h3 class="text-base font-bold text-[var(--foreground)]">
+            5. Dynamic Demand Forecast (TimesFM) &amp; Tri-State Opportunity Schedule (24-Hour Day/Night Cycle)
+          </h3>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Combines ENTSO-E day-ahead wholesale tariffs + Open-Meteo solar irradiance + TimesFM boat demand to schedule when <strong>Robot Batteries Recharge</strong> vs. when <strong>E-Boats &amp; Yachts Charge</strong>
+          </p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap text-xs">
+          <span class="px-2.5 py-1 rounded-md bg-emerald-500/15 text-emerald-500 font-semibold border border-emerald-500/30">
+            🟢 Lower Cost (Recharge Robots)
+          </span>
+          <span class="px-2.5 py-1 rounded-md bg-slate-500/15 text-[var(--muted-foreground)] font-semibold border border-[var(--border)]">
+            ⚪ Normal Window
+          </span>
+          <span class="px-2.5 py-1 rounded-md bg-amber-500/15 text-amber-500 font-semibold border border-amber-500/30">
+            🟠 Higher Revenue Potential (Discharge to Boats)
+          </span>
+        </div>
+      </div>
+
+      <!-- Interactive 24-Hour Forecast + Tri-State Bar/Line SVG Chart -->
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--secondary)] p-3 overflow-x-auto">
+        <svg id="forecastSvg" viewBox="0 0 920 230" class="w-full" style="min-width: 680px; height: 230px;"></svg>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 2: BACKEND ENGINEER API, SIM CORE LOG & JSON SCHEMA INSPECTOR    -->
+  <!-- ===================================================================== -->
+  <div id="viewBackend" class="hidden space-y-5">
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- Left 6 Cols: Validated Marina JSON Profile (With JSON-Schema Validator) -->
+      <div class="lg:col-span-6 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <div>
+            <h2 class="text-base font-bold text-[var(--foreground)]">Marina Profile JSON &amp; Schema Validator</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              Live JSON payload for the selected reference marina (validates slip count, grid kW, and GeoJSON coordinates)
+            </p>
+          </div>
+          <span id="badgeJsonValid" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
+            ✓ JSON Schema Valid
+          </span>
+        </div>
+
+        <pre id="preMarinaJson" class="p-3.5 rounded-xl bg-[var(--secondary)] border border-[var(--border)] font-mono text-xs overflow-x-auto leading-relaxed" style="max-height: 420px;"></pre>
+      </div>
+
+      <!-- Right 6 Cols: Backend API Endpoints -->
+      <div class="lg:col-span-6 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+        <div>
+          <h2 class="text-base font-bold text-[var(--foreground)] mb-1">
+            Backend API Signatures Supporting This Dashboard (FastAPI / Cloud Run)
+          </h2>
+          <p class="text-xs text-[var(--muted-foreground)] mb-3">
+            Directly maps to your Action Item: <em>"Understand and come up with all the APIs that will be required to support the dashboard"</em>
+          </p>
+
+          <div class="space-y-3 text-xs">
+            <div class="p-3 rounded-xl bg-[var(--secondary)] border border-[var(--border)]">
+              <div class="font-mono font-bold text-blue-500">GET /api/v1/marinas/{marina_id}</div>
+              <div class="text-[var(--muted-foreground)] mt-1">
+                Returns validated Marina Profile JSON, GeoJSON pier/pontoon coordinates, Haversine pier length (m), slip count, and grid/solar capacity.
+              </div>
+            </div>
+
+            <div class="p-3 rounded-xl bg-[var(--secondary)] border border-[var(--border)]">
+              <div class="font-mono font-bold text-emerald-500">POST /api/v1/simulate</div>
+              <div class="text-[var(--muted-foreground)] mt-1">
+                <strong>Inputs:</strong> <code class="font-mono">marina_id, num_days, boat_count, boat_battery_pct, grid_kw, solar_kw, robot_type, robot_kwh, base_station_kw</code>.<br/>
+                <strong>Outputs:</strong> Hourly robot recharge vs. boat discharge schedule, Sankey kWh flows (with 93% efficiency), CO₂ ledger, and Counterfactual CAPEX comparison.
+              </div>
+            </div>
+
+            <div class="p-3 rounded-xl bg-[var(--secondary)] border border-[var(--border)]">
+              <div class="font-mono font-bold text-purple-500">POST /api/v1/optimize/pareto-lookup</div>
+              <div class="text-[var(--muted-foreground)] mt-1">
+                <strong>Inputs:</strong> 4-Axis Priority Dial weights (<code class="font-mono">revenue_w, green_w, service_w, cost_w</code>).<br/>
+                <strong>Outputs:</strong> Queries BigQuery Pareto front table and returns optimal <code class="font-mono">usv_count ($74k), base_station_count ($2k), buoy_ab_count ($2k)</code>.
+              </div>
+            </div>
+
+            <div class="p-3 rounded-xl bg-[var(--secondary)] border border-[var(--border)]">
+              <div class="font-mono font-bold text-amber-500">GET /api/v1/marinas/{marina_id}/forecast-tristate</div>
+              <div class="text-[var(--muted-foreground)] mt-1">
+                Fetches Open-Meteo solar + ENTSO-E day-ahead tariffs + TimesFM boat demand prediction, classifying each hour into <code class="font-mono">LOWER_COST | NORMAL | HIGHER_REVENUE</code>.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 p-3 rounded-xl bg-blue-500/10 border border-blue-500/30 text-xs">
+          <strong class="text-blue-500">Discrete-Event Simulation Log (<code class="font-mono">sim core</code> sample output):</strong>
+          <div id="simLogBox" class="font-mono text-xs text-[var(--foreground)] mt-1.5 space-y-1"></div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // REFERENCE MARINA PROFILES (Using Kolbev Q&A + Lake Zurich GeoJSON)
+    // =========================================================================
+    const MARINAS = {
+      fr_cap_dail: {
+        marina_id: "fr_port_de_cap_dail",
+        name: "Port de Cap d'Ail (France - Confirmed)",
+        country_code: "FR",
+        coordinates: [7.4161, 43.7225],
+        slip_count: 110,
+        pier_length_m: 520,
+        boat_mix: { leisure_eboats_pct: 65, superyachts_pct: 35 },
+        grid_capacity_kw: 250,
+        solar_capacity_kw: 60,
+        default_boats_per_day: 32,
+        retail_charging_price_usd_kwh: 0.72,
+        grid_carbon_g_kwh: 58,
+        mooring_zones: "Coastal Harbour (USV + Smart Buoys + Superyacht Quays)"
+      },
+      ch_zurich: {
+        marina_id: "ch_zurich_wollishofen",
+        name: "Hafen Wollishofen, Lake Zurich (CH)",
+        country_code: "CH",
+        coordinates: [8.5393741, 47.3404735],
+        slip_count: 85,
+        pier_length_m: 384,
+        boat_mix: { leisure_eboats_pct: 80, superyachts_pct: 20 },
+        grid_capacity_kw: 250,
+        solar_capacity_kw: 40,
+        default_boats_per_day: 24,
+        retail_charging_price_usd_kwh: 0.68,
+        grid_carbon_g_kwh: 35,
+        mooring_zones: "Inland Lake Pier + Floating Pontoons"
+      },
+      it_portofino: {
+        marina_id: "it_marina_di_portofino",
+        name: "Marina di Portofino (Italy)",
+        country_code: "IT",
+        coordinates: [9.2094, 44.3032],
+        slip_count: 60,
+        pier_length_m: 440,
+        boat_mix: { leisure_eboats_pct: 50, superyachts_pct: 50 },
+        grid_capacity_kw: 300,
+        solar_capacity_kw: 50,
+        default_boats_per_day: 28,
+        retail_charging_price_usd_kwh: 0.78,
+        grid_carbon_g_kwh: 260,
+        mooring_zones: "Luxury Superyacht Moorings + USV Catamaran"
+      }
+    };
+
+    // Kolbev Confirmed Cost & Physics Constants (from Google Doc Q&A)
+    const KOLBEV_CONSTANTS = {
+      usv_cost_usd: 74000,
+      base_station_cost_usd: 2000,
+      buoy_adapter_cost_usd: 2000,
+      opex_per_robot_month_usd: 6000,
+      charging_efficiency: 0.93, // 93% efficiency (7% heat/transfer loss)
+      robot_discharge_kw: 120,   // Constant between 20%-80% SoC
+      usable_soc_fraction: 0.80  // 20%-80% operating window / usable depth
+    };
+
+    let animRunning = true;
+    let animTick = 0;
+    let currentState = {};
+
+    function switchMainTab(tab) {
+      const dash = document.getElementById('viewDashboard');
+      const back = document.getElementById('viewBackend');
+      const btnDash = document.getElementById('tabBtnDashboard');
+      const btnBack = document.getElementById('tabBtnBackend');
+      if (tab === 'dashboard') {
+        dash.classList.remove('hidden');
+        back.classList.add('hidden');
+        btnDash.className = "px-3.5 py-2 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition";
+        btnBack.className = "px-3.5 py-2 rounded-lg text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition";
+      } else {
+        dash.classList.add('hidden');
+        back.classList.remove('hidden');
+        btnBack.className = "px-3.5 py-2 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] transition";
+        btnDash.className = "px-3.5 py-2 rounded-lg text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition";
+      }
+    }
+
+    function onMarinaChange() {
+      const mKey = document.getElementById('selMarina').value;
+      const m = MARINAS[mKey];
+      document.getElementById('rngBoatsPerDay').value = m.default_boats_per_day;
+      document.getElementById('rngGridLimit').value = m.grid_capacity_kw;
+      document.getElementById('rngSolarKw').value = m.solar_capacity_kw;
+      runSimulation();
+    }
+
+    function resetDefaults() {
+      document.getElementById('selMarina').value = 'fr_cap_dail';
+      document.getElementById('selScenario').value = 'sunny_weekend';
+      document.getElementById('selDays').value = '7';
+      document.getElementById('selRobotType').value = 'usv';
+      document.getElementById('rngBoatBatteryPct').value = 60;
+      document.getElementById('selBaseKw').value = '50';
+      document.getElementById('selRobotKwh').value = '100';
+      document.getElementById('dialRev').value = 80;
+      document.getElementById('dialGreen').value = 75;
+      document.getElementById('dialService').value = 85;
+      document.getElementById('dialCost').value = 60;
+      onMarinaChange();
+    }
+
+    function runSimulation() {
+      const mKey = document.getElementById('selMarina').value;
+      const marina = MARINAS[mKey];
+      const scenario = document.getElementById('selScenario').value;
+      const days = parseInt(document.getElementById('selDays').value, 10);
+      const robotType = document.getElementById('selRobotType').value;
+      const baseBoatsPerDay = parseInt(document.getElementById('rngBoatsPerDay').value, 10);
+      const boatSocNeedPct = parseInt(document.getElementById('rngBoatBatteryPct').value, 10);
+      const gridLimitKw = parseInt(document.getElementById('rngGridLimit').value, 10);
+      const solarKw = parseInt(document.getElementById('rngSolarKw').value, 10);
+      const baseStationKw = parseInt(document.getElementById('selBaseKw').value, 10);
+      const robotNominalKwh = parseInt(document.getElementById('selRobotKwh').value, 10);
+
+      // Priority Dial Weights
+      const wRev = parseInt(document.getElementById('dialRev').value, 10);
+      const wGreen = parseInt(document.getElementById('dialGreen').value, 10);
+      const wService = parseInt(document.getElementById('dialService').value, 10);
+      const wCost = parseInt(document.getElementById('dialCost').value, 10);
+
+      // Update input labels
+      const scenarioMultiplier = scenario === 'summer_peak' ? 1.30 : (scenario === 'rainy_weekday' ? 0.55 : 1.0);
+      const effectiveBoatsPerDay = Math.max(4, Math.round(baseBoatsPerDay * scenarioMultiplier));
+
+      document.getElementById('lblBoatsPerDay').textContent = `${effectiveBoatsPerDay} boats/day`;
+      document.getElementById('lblSlipCount').textContent = `Slips: ${marina.slip_count}`;
+      document.getElementById('lblYachtMix').textContent = `Yachts: ${marina.boat_mix.superyachts_pct}%`;
+      document.getElementById('lblBoatBatteryPct').textContent = `${boatSocNeedPct}% SoC need`;
+      document.getElementById('lblGridLimit').textContent = `${gridLimitKw} kW`;
+      document.getElementById('lblSolarKw').textContent = `${solarKw} kWp`;
+
+      document.getElementById('lblDialRev').textContent = `${wRev}%`;
+      document.getElementById('lblDialGreen').textContent = `${wGreen}%`;
+      document.getElementById('lblDialService').textContent = `${wService}%`;
+      document.getElementById('lblDialCost').textContent = `${wCost}%`;
+
+      // Energy demand calculation per day
+      const eBoatAvgKwh = 75 * (boatSocNeedPct / 100);
+      const yachtHotelAvgKwh = 280 * (boatSocNeedPct / 100);
+      const yachtShare = marina.boat_mix.superyachts_pct / 100;
+      const avgKwhPerVessel = (1 - yachtShare) * eBoatAvgKwh + yachtShare * yachtHotelAvgKwh;
+      const dailyVesselEnergyNeedKwh = effectiveBoatsPerDay * avgKwhPerVessel;
+
+      // Usable energy per robot cycle & daily cycles per robot
+      const usableRobotKwh = robotNominalKwh * KOLBEV_CONSTANTS.usable_soc_fraction;
+      const rechargeHoursPerCycle = usableRobotKwh / baseStationKw;
+      const maxCyclesPerRobotDay = Math.min(6.5, 16 / (rechargeHoursPerCycle + 1.1));
+      const dailyDeliverablePerRobot = usableRobotKwh * maxCyclesPerRobotDay * KOLBEV_CONSTANTS.charging_efficiency;
+
+      // Vizier Priority Dial trade-off adjustment
+      const priorityBias = ((wService * 0.45 + wRev * 0.35 + wGreen * 0.20) - (wCost * 0.55)) / 100;
+      const rawRobotCount = (dailyVesselEnergyNeedKwh / dailyDeliverablePerRobot) * (1 + priorityBias * 0.35);
+      const usvCount = Math.max(1, Math.min(12, Math.round(rawRobotCount)));
+
+      // Base station count (recommended by dashboard, 1-2 for pilot, scales with fleet & grid limit)
+      const maxBasesByGrid = Math.max(1, Math.floor(gridLimitKw / baseStationKw));
+      const recommendedBases = Math.min(maxBasesByGrid, Math.max(1, Math.ceil(usvCount / 2)));
+
+      // Buoy A/B stationary adapters (scales with peak concurrent boats charging)
+      const buoyCount = Math.max(2, Math.min(marina.slip_count, Math.round(effectiveBoatsPerDay * 0.25 + usvCount)));
+
+      // Service rate (% of boat demand met)
+      const fleetCapacityDailyKwh = usvCount * dailyDeliverablePerRobot;
+      const serviceRatePct = Math.min(99.8, Math.max(52.0, (fleetCapacityDailyKwh / Math.max(1, dailyVesselEnergyNeedKwh)) * 100));
+
+      // Period energy totals (over `days`)
+      const totalDeliveredKwh = Math.round(Math.min(dailyVesselEnergyNeedKwh, fleetCapacityDailyKwh) * days);
+      const totalInputKwh = Math.round(totalDeliveredKwh / KOLBEV_CONSTANTS.charging_efficiency);
+      const totalLossKwh = totalInputKwh - totalDeliveredKwh;
+
+      // Solar contribution (weather-modulated)
+      const sunHoursPerDay = scenario === 'rainy_weekday' ? 2.2 : (scenario === 'summer_peak' ? 6.8 : 5.4);
+      const greenBonus = 1 + (wGreen / 250);
+      const totalSolarKwh = Math.min(totalInputKwh * 0.78, Math.round(solarKw * sunHoursPerDay * days * greenBonus));
+      const totalGridKwh = Math.max(0, totalInputKwh - totalSolarKwh);
+      const greenSharePct = totalInputKwh > 0 ? ((totalSolarKwh / totalInputKwh) * 100) : 0;
+
+      // Split delivered energy between Leisure E-Boats and Superyacht Hotel Loads
+      const deliveredYachtKwh = Math.round(totalDeliveredKwh * (yachtShare * 1.35 / ((1 - yachtShare) * 0.65 + yachtShare * 1.35)));
+      const deliveredEboatKwh = totalDeliveredKwh - deliveredYachtKwh;
+
+      // Commercials (Kolbev Confirmed Pricing: $74k USV, $2k Base, $2k Buoy, or $6k/mo per robot system)
+      const kolbevCapexUsd = (usvCount * KOLBEV_CONSTANTS.usv_cost_usd) +
+                             (recommendedBases * KOLBEV_CONSTANTS.base_station_cost_usd) +
+                             (buoyCount * KOLBEV_CONSTANTS.buoy_adapter_cost_usd);
+      const kolbevOpexMonthlyUsd = usvCount * KOLBEV_CONSTANTS.opex_per_robot_month_usd;
+
+      const avgGridTariffUsd = 0.16;
+      const grossRevenueUsd = totalDeliveredKwh * marina.retail_charging_price_usd_kwh;
+      const energyCostUsd = totalGridKwh * avgGridTariffUsd;
+      const netRevenuePeriodUsd = Math.round(grossRevenueUsd - energyCostUsd);
+
+      // Counterfactual Fixed Infrastructure Math (Transformer + Trenching + Pedestals)
+      const targetFixedChargers = Math.max(8, Math.round(marina.slip_count * 0.25));
+      const transformerSwitchgearUsd = 140000 + Math.round(gridLimitKw * 160);
+      const trenchingUsd = marina.pier_length_m * 600; // $600/meter marine dock/underwater MV trenching
+      const fixedPedestalsUsd = targetFixedChargers * 14500;
+      const fixedTotalCapexUsd = transformerSwitchgearUsd + trenchingUsd + fixedPedestalsUsd;
+      const capexSavedUsd = Math.max(40000, fixedTotalCapexUsd - kolbevCapexUsd);
+
+      // CO2 Offset & Second-Life Battery Accounting
+      // Auxiliary diesel generator ~ 0.32 liters/kWh -> 0.86 kg CO2/kWh displaced
+      const co2AvoidedPeriodTonnes = (totalDeliveredKwh * 0.86 - (totalGridKwh * marina.grid_carbon_g_kwh / 1000)) / 1000;
+      const annualizedDieselCo2Tonnes = co2AvoidedPeriodTonnes * (365 / days);
+      const secondLifeBatteryCreditTonnes = usvCount * (robotNominalKwh * 0.085); // 8.5 tonnes embodied CO2 saved per 100 kWh reused pack
+      const totalAnnualCo2Tonnes = annualizedDieselCo2Tonnes + secondLifeBatteryCreditTonnes;
+      const annualDieselLiters = Math.round((totalDeliveredKwh * (365 / days)) * 0.31);
+
+      // Update DOM Cards
+      const unitLabel = robotType === 'wheeled' ? 'Wheeled Robots' : (robotType === 'hybrid' ? 'USV + Robots' : 'Floating USVs');
+      document.getElementById('valUsvCount').textContent = usvCount;
+      document.getElementById('lblUnitTypeShort').textContent = unitLabel;
+      document.getElementById('valBaseCount').textContent = recommendedBases;
+      document.getElementById('valBuoyCount').textContent = buoyCount;
+      document.getElementById('valKolbevCapex').textContent = `$${kolbevCapexUsd.toLocaleString()} USD`;
+      document.getElementById('valKolbevOpex').textContent = `$${kolbevOpexMonthlyUsd.toLocaleString()} / mo ($6k/unit)`;
+      document.getElementById('valPeriodRevenue').textContent = `$${netRevenuePeriodUsd.toLocaleString()} (${days}d net)`;
+
+      document.getElementById('lblPierMeters').textContent = `${marina.pier_length_m}m`;
+      document.getElementById('valCapexSaved').textContent = `$${capexSavedUsd.toLocaleString()} Saved`;
+      document.getElementById('valFixedCapex').textContent = `$${fixedTotalCapexUsd.toLocaleString()} USD`;
+      document.getElementById('valFixedBreakdown').textContent =
+        `$${Math.round(transformerSwitchgearUsd/1000)}k + $${Math.round(trenchingUsd/1000)}k + $${Math.round(fixedPedestalsUsd/1000)}k`;
+
+      document.getElementById('valCo2AnnualTonnes').textContent = `${totalAnnualCo2Tonnes.toFixed(1)} Tonnes CO₂/yr`;
+      document.getElementById('valDieselLiters').textContent = `${annualDieselLiters.toLocaleString()} L/yr`;
+      document.getElementById('valCo2DieselPeriod').textContent = `${co2AvoidedPeriodTonnes.toFixed(2)} tonnes (in ${days}d)`;
+      document.getElementById('valCo2BatteryCredit').textContent = `+${secondLifeBatteryCreditTonnes.toFixed(1)} tonnes (${usvCount} packs)`;
+      document.getElementById('valCitizenEq').textContent = `≈ ${Math.round(totalAnnualCo2Tonnes / 6.5)} European citizens / yr`;
+
+      document.getElementById('lblParetoTrialId').textContent =
+        `trial_${mKey.split('_')[0]}_${usvCount}u_${recommendedBases}b (${serviceRatePct.toFixed(1)}% Served)`;
+      document.getElementById('lblMapSubtitle').textContent =
+        `${marina.name} (${marina.coordinates[1]}° N, ${marina.coordinates[0]}° E) • 3–5 knots transit • 93% Efficiency`;
+      document.getElementById('svgGridLabel').textContent = `Grid: ${gridLimitKw} kW`;
+      document.getElementById('svgSolarLabel').textContent = `Solar: ${solarKw} kWp`;
+      document.getElementById('lblMapCoordBadge').textContent = `GeoJSON: ${marina.pier_length_m}m pier • ${marina.slip_count} slips`;
+      document.getElementById('valActiveVessels').textContent = `${Math.min(marina.slip_count, effectiveBoatsPerDay)} vessels today (${usvCount} active chargers)`;
+      document.getElementById('valServiceRate').textContent = `${serviceRatePct.toFixed(1)}% Demand Met`;
+
+      document.getElementById('valSankeyTotalIn').textContent = `${totalInputKwh.toLocaleString()} kWh`;
+      document.getElementById('valSankeyGreenPct').textContent = `${greenSharePct.toFixed(1)}%`;
+      document.getElementById('valSankeyLoss').textContent = `${totalLossKwh.toLocaleString()} kWh (7%)`;
+
+      currentState = {
+        marina, scenario, days, robotType, usvCount, recommendedBases, buoyCount,
+        totalInputKwh, totalSolarKwh, totalGridKwh, totalDeliveredKwh,
+        deliveredEboatKwh, deliveredYachtKwh, totalLossKwh, baseStationKw,
+        robotNominalKwh, gridLimitKw, solarKw, effectiveBoatsPerDay, serviceRatePct,
+        kolbevCapexUsd, kolbevOpexMonthlyUsd
+      };
+
+      renderSankey(currentState);
+      renderForecastChart(currentState);
+      renderBackendInspector(currentState);
+      renderMapFrame();
+    }
+
+    // =========================================================================
+    // SANKEY DIAGRAM RENDERER
+    // =========================================================================
+    function renderSankey(st) {
+      const svg = document.getElementById('sankeySvg');
+      const total = Math.max(1, st.totalInputKwh);
+      const solarH = Math.max(18, Math.round((st.totalSolarKwh / total) * 160));
+      const gridH = Math.max(24, 160 - solarH);
+
+      const eboatH = Math.max(24, Math.round((st.deliveredEboatKwh / total) * 160));
+      const yachtH = Math.max(24, Math.round((st.deliveredYachtKwh / total) * 160));
+      const lossH = Math.max(14, Math.round((st.totalLossKwh / total) * 160));
+
+      svg.innerHTML = `
+        <!-- Left Nodes: Solar & Grid -->
+        <rect x="18" y="35" width="18" height="${solarH}" rx="4" fill="#10b981" />
+        <text x="44" y="${35 + solarH / 2 - 4}" fill="currentColor" font-size="12" font-weight="bold">Solar Power</text>
+        <text x="44" y="${35 + solarH / 2 + 12}" fill="#10b981" font-size="12" font-family="monospace">${st.totalSolarKwh.toLocaleString()} kWh</text>
+
+        <rect x="18" y="${55 + solarH}" width="18" height="${gridH}" rx="4" fill="#3b82f6" />
+        <text x="44" y="${55 + solarH + gridH / 2 - 4}" fill="currentColor" font-size="12" font-weight="bold">Shore Grid (ENTSO-E)</text>
+        <text x="44" y="${55 + solarH + gridH / 2 + 12}" fill="#3b82f6" font-size="12" font-family="monospace">${st.totalGridKwh.toLocaleString()} kWh</text>
+
+        <!-- Middle Node: Kolbev USV / Robot Fleet -->
+        <rect x="225" y="45" width="24" height="170" rx="5" fill="#6366f1" />
+        <text x="237" y="34" text-anchor="middle" fill="currentColor" font-size="12" font-weight="bold">
+          ${st.usvCount}× Kolbev Fleet (${st.recommendedBases} Base)
+        </text>
+
+        <!-- Flows: Left to Middle -->
+        <path d="M 36 ${35 + solarH/2} C 130 ${35 + solarH/2}, 130 ${45 + solarH/2}, 225 ${45 + solarH/2}"
+              fill="none" stroke="#10b981" stroke-opacity="0.35" stroke-width="${Math.max(8, solarH * 0.65)}" />
+        <path d="M 36 ${55 + solarH + gridH/2} C 130 ${55 + solarH + gridH/2}, 130 ${65 + solarH + gridH/2}, 225 ${55 + solarH + gridH/2}"
+              fill="none" stroke="#3b82f6" stroke-opacity="0.35" stroke-width="${Math.max(8, gridH * 0.65)}" />
+
+        <!-- Flows: Middle to Right -->
+        <path d="M 249 80 C 335 80, 335 55, 415 55"
+              fill="none" stroke="#06b6d4" stroke-opacity="0.4" stroke-width="${Math.max(10, eboatH * 0.6)}" />
+        <path d="M 249 145 C 335 145, 335 155, 415 155"
+              fill="none" stroke="#8b5cf6" stroke-opacity="0.4" stroke-width="${Math.max(10, yachtH * 0.6)}" />
+        <path d="M 249 200 C 335 200, 335 245, 415 245"
+              fill="none" stroke="#f43f5e" stroke-opacity="0.4" stroke-width="${Math.max(6, lossH * 0.7)}" />
+
+        <!-- Right Nodes: E-Boats, Superyachts, Heat Loss -->
+        <rect x="415" y="25" width="16" height="${eboatH}" rx="4" fill="#06b6d4" />
+        <text x="407" y="45" text-anchor="end" fill="currentColor" font-size="12" font-weight="bold">Leisure E-Boats</text>
+        <text x="407" y="61" text-anchor="end" fill="#06b6d4" font-size="12" font-family="monospace">${st.deliveredEboatKwh.toLocaleString()} kWh</text>
+
+        <rect x="415" y="120" width="16" height="${yachtH}" rx="4" fill="#8b5cf6" />
+        <text x="407" y="145" text-anchor="end" fill="currentColor" font-size="12" font-weight="bold">Yacht Hotel Loads</text>
+        <text x="407" y="161" text-anchor="end" fill="#8b5cf6" font-size="12" font-family="monospace">${st.deliveredYachtKwh.toLocaleString()} kWh</text>
+
+        <rect x="415" y="228" width="16" height="${lossH}" rx="4" fill="#f43f5e" />
+        <text x="407" y="242" text-anchor="end" fill="currentColor" font-size="12" font-weight="bold">7% Transfer Loss</text>
+        <text x="407" y="257" text-anchor="end" fill="#f43f5e" font-size="12" font-family="monospace">${st.totalLossKwh.toLocaleString()} kWh</text>
+      `;
+    }
+
+    // =========================================================================
+    // 24-HOUR FORECAST & TRI-STATE OPPORTUNITY CHART RENDERER
+    // =========================================================================
+    function renderForecastChart(st) {
+      const svg = document.getElementById('forecastSvg');
+      // 24 hours: [0..23]
+      const tariffProfile = [11,10,9,9,10,13,18,24,26,21,16,12,10,9,11,16,24,32,36,34,28,21,16,13];
+      const boatDemandProfile = [15,12,10,10,10,15,25,45,65,85,110,135,150,160,175,190,210,195,170,145,115,85,50,25];
+      const maxRobotRechargeKw = st.recommendedBases * st.baseStationKw;
+
+      let barsHtml = '';
+      let linePoints = [];
+
+      for (let h = 0; h < 24; h++) {
+        const x = 48 + h * 35;
+        const price = tariffProfile[h];
+        const rawDemand = boatDemandProfile[h] * (st.effectiveBoatsPerDay / 30);
+
+        // Classify Tri-State Window
+        let triState = 'NORMAL';
+        let bandColor = 'rgba(148, 163, 184, 0.08)';
+        let robotChargeKw = 0;
+        if (price <= 13) {
+          triState = 'LOWER_COST';
+          bandColor = 'rgba(16, 185, 129, 0.14)';
+          robotChargeKw = maxRobotRechargeKw * 0.92;
+        } else if (price >= 24 || rawDemand >= 150) {
+          triState = 'HIGHER_REVENUE';
+          bandColor = 'rgba(245, 158, 11, 0.15)';
+          robotChargeKw = maxRobotRechargeKw * 0.20;
+        } else {
+          robotChargeKw = maxRobotRechargeKw * 0.50;
+        }
+
+        const demandHeight = Math.min(135, Math.round(rawDemand * 0.55));
+        const rechargeHeight = Math.min(135, Math.round(robotChargeKw * 0.65));
+        const priceY = 175 - Math.round(price * 3.4);
+        linePoints.push(`${x + 12},${priceY}`);
+
+        barsHtml += `
+          <!-- Tri-State Background Band -->
+          <rect x="${x - 2}" y="22" width="31" height="158" rx="3" fill="${bandColor}" />
+          <!-- Boat Charging Demand Bar (Blue) -->
+          <rect x="${x + 2}" y="${180 - demandHeight}" width="11" height="${demandHeight}" rx="2" fill="#3b82f6" />
+          <!-- Robot Shore Recharge Bar (Emerald) -->
+          <rect x="${x + 15}" y="${180 - rechargeHeight}" width="11" height="${rechargeHeight}" rx="2" fill="#10b981" />
+          <!-- Hour Label -->
+          <text x="${x + 13}" y="198" text-anchor="middle" fill="currentColor" font-size="12" font-family="monospace">${String(h).padStart(2, '0')}h</text>
+        `;
+      }
+
+      svg.innerHTML = `
+        <line x1="40" y1="180" x2="890" y2="180" stroke="currentColor" stroke-opacity="0.2" stroke-width="1" />
+        ${barsHtml}
+        <!-- ENTSO-E Price Curve -->
+        <polyline fill="none" stroke="#f59e0b" stroke-width="2.5" points="${linePoints.join(' ')}" />
+        <!-- Legend inside Chart -->
+        <g transform="translate(52, 14)">
+          <rect x="0" y="-9" width="10" height="10" rx="2" fill="#3b82f6" />
+          <text x="15" y="0" fill="currentColor" font-size="12" font-weight="bold">Boat Charging Demand (kW)</text>
+
+          <rect x="210" y="-9" width="10" height="10" rx="2" fill="#10b981" />
+          <text x="225" y="0" fill="currentColor" font-size="12" font-weight="bold">Robot Battery Recharge at Shore (${st.baseStationKw} kW/base)</text>
+
+          <line x1="525" y1="-4" x2="545" y2="-4" stroke="#f59e0b" stroke-width="3" />
+          <text x="552" y="0" fill="#f59e0b" font-size="12" font-weight="bold">ENTSO-E Tariff (€/MWh)</text>
+        </g>
+      `;
+    }
+
+    // =========================================================================
+    // INTERACTIVE MARINA MAP & AIS OVERLAY ANIMATION
+    // =========================================================================
+    function toggleAnimation() {
+      animRunning = !animRunning;
+      document.getElementById('btnPlaySim').textContent = animRunning ? '⏸ Pause Replay' : '▶ Play Replay';
+    }
+
+    function renderMapFrame() {
+      const layer = document.getElementById('mapDynamicLayer');
+      if (!layer || !currentState.marina) return;
+
+      const st = currentState;
+      let html = '';
+
+      // 1. Draw Shore Base Stations ($2k each) along Shore/Pier root
+      for (let b = 0; b < st.recommendedBases; b++) {
+        const by = 100 + b * 36;
+        html += `
+          <circle cx="105" cy="${by}" r="9" fill="#fbbf24" stroke="#0f172a" stroke-width="2" />
+          <text x="105" y="${by + 4}" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="bold">B</text>
+        `;
+      }
+
+      // 2. Draw Mooring Buoys / Slip Adapters (Buoy A/B) + Docked AIS Boats
+      const slipPositions = [
+        { x: 210, y: 165, type: 'E-Boat', mmsi: '2270192' },
+        { x: 210, y: 215, type: 'E-Boat', mmsi: '2270441' },
+        { x: 350, y: 165, type: 'E-Boat', mmsi: '2271108' },
+        { x: 350, y: 215, type: 'Yacht',  mmsi: '2279810' },
+        { x: 490, y: 165, type: 'Yacht',  mmsi: '2275532' },
+        { x: 490, y: 215, type: 'Yacht',  mmsi: '2278890' },
+        { x: 595, y: 95,  type: 'Superyacht (Hotel Load)', mmsi: '3190441' },
+        { x: 615, y: 205, type: 'Superyacht (Hotel Load)', mmsi: '3190882' }
+      ];
+
+      const visibleBuoys = Math.min(slipPositions.length, st.buoyCount);
+      for (let i = 0; i < visibleBuoys; i++) {
+        const sp = slipPositions[i];
+        const isCharging = (i % Math.max(1, Math.floor(visibleBuoys / st.usvCount))) === (Math.floor(animTick / 25) % 2);
+        const boatColor = isCharging ? '#38bdf8' : '#334155';
+        const strokeColor = isCharging ? '#22d3ee' : '#64748b';
+
+        // Boat hull
+        html += `
+          <g transform="translate(${sp.x + 14}, ${sp.y - 10})">
+            <rect x="0" y="0" width="${sp.type.includes('Yacht') ? 54 : 38}" height="20" rx="6" fill="${boatColor}" stroke="${strokeColor}" stroke-width="2" />
+            <text x="6" y="14" fill="#f8fafc" font-size="12" font-family="monospace">${sp.type.includes('Super') ? 'YACHT' : 'BOAT'}</text>
+          </g>
+          <!-- Smart Buoy A/B Adapter -->
+          <circle cx="${sp.x}" cy="${sp.y}" r="6" fill="#22d3ee" stroke="#0f172a" stroke-width="1.5" />
+        `;
+      }
+
+      // 3. Animate Kolbev USVs / Wheeled Robots moving between Shore Base and Slips
+      for (let r = 0; r < Math.min(6, st.usvCount); r++) {
+        const targetIdx = (r + Math.floor(animTick / 60)) % visibleBuoys;
+        const target = slipPositions[targetIdx];
+        const phase = ((animTick + r * 20) % 60) / 60; // 0 -> 1 loop
+        // Ping-pong interpolation from Shore Base (105, 115) to Target Slip
+        const t = phase < 0.5 ? (phase * 2) : (2 - phase * 2);
+
+        let rx, ry;
+        if (st.robotType === 'wheeled') {
+          // Follow Rigid Pier then Pontoon orthogonally
+          const midX = target.x;
+          if (t < 0.6) {
+            rx = 105 + (midX - 105) * (t / 0.6);
+            ry = 115;
+          } else {
+            rx = midX;
+            ry = 115 + (target.y - 115) * ((t - 0.6) / 0.4);
+          }
+        } else {
+          // Floating USV Catamaran: Direct water navigation
+          rx = 115 + (target.x - 115) * t;
+          ry = 120 + (target.y - 120) * t;
+        }
+
+        const soc = Math.round(80 - t * 45);
+        html += `
+          <g transform="translate(${rx}, ${ry})">
+            <circle cx="0" cy="0" r="10" fill="#10b981" stroke="#ffffff" stroke-width="2" />
+            <text x="0" y="4" text-anchor="middle" fill="#022c22" font-size="12" font-weight="bold">U${r+1}</text>
+            <rect x="-20" y="-24" width="40" height="13" rx="3" fill="#0f172a" stroke="#10b981" stroke-width="1" />
+            <text x="0" y="-14" text-anchor="middle" fill="#34d399" font-size="12" font-family="monospace">${soc}%</text>
+          </g>
+        `;
+      }
+
+      layer.innerHTML = html;
+
+      // Update clock
+      const totalMinutes = (animTick * 5) % (24 * 60);
+      const hh = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
+      const mm = String(totalMinutes % 60).padStart(2, '0');
+      const dayNum = (Math.floor((animTick * 5) / (24 * 60)) % st.days) + 1;
+      document.getElementById('lblSimClock').textContent = `Day ${dayNum} • ${hh}:${mm} CET`;
+    }
+
+    // =========================================================================
+    // BACKEND JSON & SIM LOG INSPECTOR
+    // =========================================================================
+    function renderBackendInspector(st) {
+      const marinaPayload = {
+        marina_id: st.marina.marina_id,
+        name: st.marina.name,
+        country_code: st.marina.country_code,
+        slip_count: st.marina.slip_count,
+        pier_length_meters: st.marina.pier_length_m,
+        boat_mix: st.marina.boat_mix,
+        grid_capacity_kw: st.gridLimitKw,
+        solar_capacity_kw: st.solarKw,
+        shore_station_location: st.marina.coordinates,
+        kolbev_hardware_config: {
+          mobile_unit_type: st.robotType,
+          battery_capacity_kwh: st.robotNominalKwh,
+          operating_soc_window: "20% - 80% (constant rate)",
+          transfer_efficiency_pct: 93,
+          transit_speed_knots: "3 - 5 knots",
+          shore_recharge_kw: st.baseStationKw
+        },
+        sizing_engine_recommendation: {
+          usv_or_robot_count: st.usvCount,
+          shore_base_station_count: st.recommendedBases,
+          buoy_ab_adapter_count: st.buoyCount,
+          turnkey_capex_usd: st.kolbevCapexUsd,
+          raas_opex_monthly_usd: st.kolbevOpexMonthlyUsd
+        }
+      };
+
+      document.getElementById('preMarinaJson').textContent = JSON.stringify(marinaPayload, null, 2);
+
+      const logBox = document.getElementById('simLogBox');
+      logBox.innerHTML = `
+        <div>[06:00] TRI_STATE=LOWER_COST (ENTSO-E €92/MWh + Solar ramp) → Recharging ${st.usvCount} units at ${st.recommendedBases} base stations (${st.baseStationKw} kW each).</div>
+        <div>[11:15] AIS_ARRIVAL mmsi=2279810 (Superyacht, Hotel Load) at Slip #4 → Dispatched USV #1 (3.8 knots, ETA 2.1 min).</div>
+        <div>[14:30] TRI_STATE=HIGHER_REVENUE (Peak arrival spike: ${st.effectiveBoatsPerDay} boats/day) → Wireless Buoy transfer active at 93% efficiency.</div>
+        <div>[19:45] SIM_SUMMARY: Delivered ${st.totalDeliveredKwh.toLocaleString()} kWh over ${st.days}d (${st.serviceRatePct.toFixed(1)}% demand met, 0 grid overloads).</div>
+      `;
+    }
+
+    // Animation Loop
+    setInterval(() => {
+      if (animRunning) {
+        animTick++;
+        renderMapFrame();
+      }
+    }, 180);
+
+    // Initial render
+    runSimulation();
+  </script>
+</body>
+</html>

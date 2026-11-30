@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Molbev by Kolbev — Marina Simulator UI (v2)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 md:p-6">
+  <div class="max-w-7xl mx-auto space-y-6">
+
+    <!-- HEADER BANNER -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30">
+            MOLBEV MARINA INTELLIGENCE ORCHESTRATOR
+          </span>
+          <span class="text-xs text-[var(--muted-foreground)]">FastAPI + Pydantic v2 Simulator UI</span>
+        </div>
+        <h1 class="text-xl md:text-2xl font-bold mt-1">Autonomous Marine Charging Simulator & Sizing Dashboard</h1>
+        <p class="text-sm text-[var(--muted-foreground)]">
+          Select a reference marina, customize traffic & infrastructure inputs, choose an optimization priority, and inspect CAPEX savings & Sankey energy flows.
+        </p>
+      </div>
+      <!-- Tri-State Opportunity Indicator (from PRD) -->
+      <div class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-3.5 min-w-[270px]">
+        <div class="text-xs font-medium text-[var(--muted-foreground)] uppercase tracking-wider">Tri-State Smart Charging Signal</div>
+        <div id="triStateBadge" class="mt-1.5 flex items-center gap-2 font-semibold text-sm text-emerald-600 dark:text-emerald-400">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span id="triStateText">GREEN: Off-Peak / Solar Fleet Charge</span>
+        </div>
+        <div id="triStateSub" class="text-xs text-[var(--muted-foreground)] mt-1">
+          Shore base stations charging USVs at 15.90 Rp./kWh off-peak tariff.
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 1: CHOOSE MARINA FIRST -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 shadow-sm">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-bold flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center font-bold">1</span>
+          Step 1: Choose Reference Marina (Loads GeoJSON Pier Length, Grid Capacity & Tariffs)
+        </h2>
+        <span id="marinaCountryTag" class="text-xs font-semibold px-2.5 py-1 rounded-md bg-[var(--background)] border border-[var(--border)]">
+          Switzerland (CH) • Lake Zurich
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <button onclick="selectMarina('zurich_enge')" id="btn_zurich_enge"
+          class="marina-btn text-left p-4 rounded-xl border-2 border-blue-600 bg-blue-500/10 transition">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-sm">Marina Enge (Zurich, CH)</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-blue-600 text-white font-semibold">Pilot #1</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">
+            Grid Limit: <strong>250 kVA</strong> • GeoJSON Piers: <strong>223.5 m</strong> • Tariff: <strong>ewz.natur (0.26 / 0.16 CHF)</strong>
+          </p>
+        </button>
+
+        <button onclick="selectMarina('port_de_cap_dail')" id="btn_port_de_cap_dail"
+          class="marina-btn text-left p-4 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-blue-500/50 transition">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-sm">Port de Cap d'Ail (Monaco / FR)</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-emerald-600 text-white font-semibold">Pilot #2</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">
+            Grid Limit: <strong>1,000 kVA (1 MVA)</strong> • GeoJSON Piers: <strong>542.5 m</strong> • Tariff: <strong>0.1927 EUR/kWh</strong>
+          </p>
+        </button>
+
+        <button onclick="selectMarina('custom_marina')" id="btn_custom_marina"
+          class="marina-btn text-left p-4 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-blue-500/50 transition">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-sm">+ Custom Expansion Marina</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-purple-600 text-white font-semibold">IT / SE / NL / DE</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">
+            Grid Limit: <strong>400 kVA</strong> • GeoJSON Piers: <strong>380.0 m</strong> • Editable what-if parameters
+          </p>
+        </button>
+      </div>
+    </div>
+
+    <!-- STEP 2 & STEP 3: INPUT TEXT BOXES / DROPDOWNS + 3 PRIORITY DIAL MODES -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- STEP 2: TEXT BOXES & DROPDOWN INPUTS (7 COLS) -->
+      <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center font-bold">2</span>
+            Step 2: Marina & Traffic Input Parameters (Editable Text Boxes)
+          </h2>
+          <button onclick="runSimulation()" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition">
+            ↻ Recalculate Simulation
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- Input 1: Number of Boats -->
+          <div>
+            <label class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">
+              Number of Boats / Day (Text Box)
+            </label>
+            <input type="number" id="inp_boats" value="18" min="1" max="200" oninput="runSimulation()"
+              class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-sm font-semibold focus:outline-none focus:border-blue-500" />
+            <span class="text-xs text-[var(--muted-foreground)]">Daily vessels requesting a charge</span>
+          </div>
+
+          <!-- Input 2: Type of Boats Dropdown -->
+          <div>
+            <label class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">
+              Type of Boats (Dropdown)
+            </label>
+            <select id="inp_boat_type" onchange="runSimulation()"
+              class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-sm font-semibold focus:outline-none focus:border-blue-500">
+              <option value="mixed" selected>Mixed Fleet (75% Leisure AC / 25% Sport DC)</option>
+              <option value="leisure">Leisure E-Boats Only (40–100 kWh, 3.7–11 kW AC)</option>
+              <option value="sport">Sport E-Boats Heavy (80–100 kWh, 135–270 kW Fast)</option>
+              <option value="superyacht">Superyacht + Tender Mix (50–300 kW Base Load)</option>
+            </select>
+            <span id="boatTypeHint" class="text-xs text-[var(--muted-foreground)]">Sport boats trigger high evening power peaks</span>
+          </div>
+
+          <!-- Input 3: Marina Power Grid Capacity -->
+          <div>
+            <label class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">
+              Marina Power Grid Capacity (kW / kVA)
+            </label>
+            <input type="number" id="inp_grid_kw" value="250" min="20" max="5000" step="10" oninput="runSimulation()"
+              class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-sm font-semibold focus:outline-none focus:border-blue-500" />
+            <span class="text-xs text-[var(--muted-foreground)]">Enge = 250 kVA | Cap d'Ail = 1,000 kVA</span>
+          </div>
+
+          <!-- Input 4: Total Pier Length (meters) -->
+          <div>
+            <label class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">
+              GeoJSON Pier / Pontoon Cable Length (m)
+            </label>
+            <input type="number" id="inp_pier_m" value="223.5" min="20" max="3000" step="5" oninput="runSimulation()"
+              class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-sm font-semibold focus:outline-none focus:border-blue-500" />
+            <span class="text-xs text-[var(--muted-foreground)]">Drives Counterfactual Wired Trenching CAPEX</span>
+          </div>
+
+          <!-- Input 5: On-Site Solar Capacity (kW) -->
+          <div>
+            <label class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">
+              On-Site Solar PV Capacity (kW)
+            </label>
+            <input type="number" id="inp_solar_kw" value="25" min="0" max="1000" step="5" oninput="runSimulation()"
+              class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-sm font-semibold focus:outline-none focus:border-blue-500" />
+            <span class="text-xs text-[var(--muted-foreground)]">0 kW today at Enge/Cap d'Ail; test future solar!</span>
+          </div>
+
+          <!-- Input 6: Shore Station Recharge Speed (kW) & Retail Price -->
+          <div>
+            <label class="block text-xs font-semibold text-[var(--muted-foreground)] mb-1">
+              Shore Base Station Charger Speed (kW)
+            </label>
+            <select id="inp_shore_kw" onchange="runSimulation()"
+              class="w-full px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-sm font-semibold focus:outline-none focus:border-blue-500">
+              <option value="22" selected>22 kW AC (Initial Pilot Standard)</option>
+              <option value="50">50 kW DC (Future High-Speed Base)</option>
+            </select>
+            <span class="text-xs text-[var(--muted-foreground)]">Recharges USV (100 kWh pack, 93% eff.)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 3: THE 3 HIGHLIGHTED PRIORITY OPTIONS (5 COLS) -->
+      <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-3">
+        <div>
+          <h2 class="text-base font-bold flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center font-bold">3</span>
+            Step 3: Priority Dial (3 Optimization Modes)
+          </h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">
+            Select how Vertex AI Vizier & <code>sim core</code> size the fleet and schedule charging:
+          </p>
+        </div>
+
+        <div class="space-y-2.5">
+          <!-- Option 1: Maximize Revenue -->
+          <button onclick="selectPriority('revenue')" id="prio_revenue"
+            class="prio-btn w-full text-left p-3.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-amber-500/60 transition">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm text-amber-600 dark:text-amber-400">1. Maximize Revenue & Profit</span>
+              <span class="text-xs px-2 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold">Lean CAPEX + Arbitrage</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">
+              Minimizes robot count & CAPEX; charges fleet strictly during cheap off-peak tariffs to maximize marina margin per kWh sold.
+            </p>
+          </button>
+
+          <!-- Option 2: Maximize Green Energy -->
+          <button onclick="selectPriority('green')" id="prio_green"
+            class="prio-btn w-full text-left p-3.5 rounded-xl border-2 border-emerald-600 bg-emerald-500/10 transition">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm text-emerald-600 dark:text-emerald-400">2. Maximize Green Energy & CO₂ Saved</span>
+              <span class="text-xs px-2 py-0.5 rounded bg-emerald-600 text-white font-semibold">Active Selection</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">
+              Prioritizes midday Solar PV self-consumption + zero-carbon grid windows + second-life battery packs for fastest carbon payback.
+            </p>
+          </button>
+
+          <!-- Option 3: Maximize Boat Recharging -->
+          <button onclick="selectPriority('boats')" id="prio_boats"
+            class="prio-btn w-full text-left p-3.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-blue-500/60 transition">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm text-blue-600 dark:text-blue-400">3. Maximize Boat Recharging (Max SLA %)</span>
+              <span class="text-xs px-2 py-0.5 rounded bg-blue-500/15 text-blue-600 dark:text-blue-400 font-semibold">Zero Queue Wait</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1">
+              Sizes USV & Buoy A/B fleet for 98%+ peak evening coverage so no returning sport or leisure boat ever waits for a charge.
+            </p>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LIVE OUTPUT KPI BANNER (SIZING ENGINE + GRID PEAK SHIELD + REVENUE + CO2) -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 shadow-sm">
+        <div class="text-xs font-semibold text-[var(--muted-foreground)] uppercase">Recommended Kolbev Fleet</div>
+        <div id="out_fleet" class="text-xl font-bold mt-1 text-blue-600 dark:text-blue-400">2 USVs • 4 Buoys • 1 Base</div>
+        <div id="out_fleet_sub" class="text-xs text-[var(--muted-foreground)] mt-1">94 sorties/wk • 4,230 kWh delivered</div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 shadow-sm">
+        <div class="text-xs font-semibold text-[var(--muted-foreground)] uppercase">Grid Peak vs. Marina Limit</div>
+        <div class="flex items-baseline gap-2 mt-1">
+          <span id="out_kolbev_peak" class="text-xl font-bold text-emerald-600 dark:text-emerald-400">22 kW</span>
+          <span id="out_unmanaged_peak" class="text-xs line-through text-rose-500 font-semibold">vs 383 kW direct</span>
+        </div>
+        <div id="out_grid_status" class="text-xs text-rose-600 dark:text-rose-400 font-semibold mt-1">
+          ⚠ Unmanaged exceeds 250 kVA grid limit!
+        </div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 shadow-sm">
+        <div class="text-xs font-semibold text-[var(--muted-foreground)] uppercase">Boats Recharged SLA & Margin</div>
+        <div id="out_sla" class="text-xl font-bold mt-1">91.5% Boats Served</div>
+        <div id="out_revenue" class="text-xs text-[var(--muted-foreground)] mt-1">Est. Net Margin: CHF 1,140 / week</div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 shadow-sm">
+        <div class="text-xs font-semibold text-[var(--muted-foreground)] uppercase">Seasonal CO₂e Saved (Verified)</div>
+        <div id="out_co2" class="text-xl font-bold mt-1 text-emerald-600 dark:text-emerald-400">45.4 t CO₂e / season</div>
+        <div id="out_co2_sub" class="text-xs text-[var(--muted-foreground)] mt-1">0.93 kg/kWh + 15t 2nd-life pack (2.6 mo payback)</div>
+      </div>
+    </div>
+
+    <!-- STEP 4 & STEP 5: PIER-LENGTH CAPEX SAVINGS CARD + SANKEY ENERGY FLOW DIAGRAM -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- STEP 4: CAPEX COST SAVED BASED ON PIER LENGTH (5 COLS) -->
+      <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4">
+        <div>
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs flex items-center justify-center font-bold">4</span>
+              Counterfactual CAPEX Card (Pier Length Driven)
+            </h2>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+              18 Mos Faster
+            </span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">
+            Compares trenching fixed marine cables along <strong id="lbl_pier_m">223.5 m</strong> of GeoJSON piers vs. deploying Kolbev's turnkey mobile fleet:
+          </p>
+        </div>
+
+        <!-- Visual Comparison Bars -->
+        <div class="space-y-3 bg-[var(--background)] border border-[var(--border)] rounded-xl p-4">
+          <div>
+            <div class="flex justify-between text-xs font-semibold mb-1">
+              <span class="text-rose-600 dark:text-rose-400">Traditional Fixed Wired Infrastructure</span>
+              <span id="capex_wired_total" class="font-bold text-rose-600 dark:text-rose-400">$1,010,543 USD</span>
+            </div>
+            <div class="w-full h-3 bg-rose-500/15 rounded-full overflow-hidden">
+              <div class="h-full bg-rose-500 rounded-full" style="width: 100%"></div>
+            </div>
+            <div class="mt-2 space-y-1 text-xs text-[var(--muted-foreground)]">
+              <div class="flex justify-between">
+                <span>• Pier Cable Trenching (<span id="lbl_pier_formula">223.5 m × $1,450/m</span>):</span>
+                <span id="capex_trench" class="font-medium text-[var(--foreground)]">$324,075</span>
+              </div>
+              <div class="flex justify-between">
+                <span>• Marine Fast-Charge Pedestals (<span id="lbl_berth_formula">20 slips × $28k</span>):</span>
+                <span id="capex_pedestals" class="font-medium text-[var(--foreground)]">$560,000</span>
+              </div>
+              <div class="flex justify-between">
+                <span>• Utility Transformer Upgrade (<span id="lbl_grid_formula">+133 kW × $950</span>):</span>
+                <span id="capex_grid_upg" class="font-medium text-[var(--foreground)]">$126,468</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-[var(--border)]">
+            <div class="flex justify-between text-xs font-semibold mb-1">
+              <span class="text-emerald-600 dark:text-emerald-400">Kolbev Turnkey Autonomous Fleet</span>
+              <span id="capex_kolbev_total" class="font-bold text-emerald-600 dark:text-emerald-400">$158,000 USD</span>
+            </div>
+            <div class="w-full h-3 bg-emerald-500/15 rounded-full overflow-hidden">
+              <div id="bar_kolbev_capex" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 16%"></div>
+            </div>
+            <div id="lbl_kolbev_breakdown" class="mt-1.5 text-xs text-[var(--muted-foreground)]">
+              2 USVs ($74k ea) + 1 Shore Base ($2k) + 4 Buoy A/B Adapters ($2k ea) • Or <strong>$12,000/mo OPEX</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Net Savings Callout -->
+        <div class="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-3.5 flex items-center justify-between">
+          <div>
+            <div class="text-xs font-semibold text-emerald-700 dark:text-emerald-300 uppercase">Total Avoided CAPEX Savings</div>
+            <div id="capex_saved_usd" class="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">$852,543 USD (84% Saved)</div>
+          </div>
+          <div class="text-right text-xs text-[var(--muted-foreground)]">
+            <div>Civil Permitting Saved:</div>
+            <div class="font-bold text-[var(--foreground)]">12–24 Months → 1 Week</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 5: SANKEY DIAGRAM FOR OVERALL MARINA ENERGY FLOW (7 COLS) -->
+      <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+          <div>
+            <h2 class="text-base font-bold flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center font-bold">5</span>
+              Overall Marina Energy Flow — Interactive Sankey Diagram (7-Day Volume)
+            </h2>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              Tracks energy from Solar PV & Grid Tariffs → Kolbev USV + Buoy A/B Buffer → Vessel Batteries & 7% Conversion Loss
+            </p>
+          </div>
+          <span id="sankeyTotalBadge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400">
+            Total Inflow: 3,620 kWh / wk
+          </span>
+        </div>
+
+        <!-- Dynamic SVG Sankey Diagram -->
+        <div class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-3 my-1">
+          <svg id="sankeySvg" viewBox="0 0 720 300" class="w-full h-auto">
+            <!-- Populated dynamically by updateSankey() -->
+          </svg>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-xs text-center pt-1">
+          <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <span class="text-[var(--muted-foreground)]">Green Solar + Off-Peak Share:</span>
+            <strong id="sankey_green_share" class="block text-emerald-600 dark:text-emerald-400 text-sm">86% Clean / Off-Peak</strong>
+          </div>
+          <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <span class="text-[var(--muted-foreground)]">Kolbev Transfer Efficiency:</span>
+            <strong class="block text-blue-600 dark:text-blue-400 text-sm">93.0% (20–80% SoC)</strong>
+          </div>
+          <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <span class="text-[var(--muted-foreground)]">Weekly Electricity Cost Saved:</span>
+            <strong id="sankey_tariff_saved" class="block text-amber-600 dark:text-amber-400 text-sm">CHF 542 / week</strong>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- LIVE PYDANTIC / FASTAPI JSON PAYLOAD INSPECTOR -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 shadow-sm">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-sm font-bold">
+          Live Backend Contract Preview (<code>POST /api/v1/simulate</code> — Validated by <code>Pydantic v2</code>)
+        </h3>
+        <span class="text-xs text-[var(--muted-foreground)]">Auto-updates as you type or switch priorities</span>
+      </div>
+      <pre id="jsonPayloadBox" class="text-xs bg-[var(--background)] border border-[var(--border)] rounded-xl p-3.5 overflow-x-auto font-mono leading-relaxed"></pre>
+    </div>
+
+  </div>
+
+  <script>
+    const MARINAS = {
+      zurich_enge: {
+        name: "Marina Enge (Zurich)",
+        countryTag: "Switzerland (CH) • Lake Zurich",
+        currency: "CHF",
+        peakRate: 0.2625,
+        offPeakRate: 0.1590,
+        retailPrice: 0.55,
+        co2Factor: 0.93,
+        gridKw: 250,
+        pierM: 223.5,
+        boatsPerDay: 18,
+        solarKw: 25,
+        boatType: "mixed"
+      },
+      port_de_cap_dail: {
+        name: "Port de Cap d'Ail (Monaco Border)",
+        countryTag: "France (FR) • Côte d'Azur / Monaco",
+        currency: "EUR",
+        peakRate: 0.1927,
+        offPeakRate: 0.1450,
+        retailPrice: 0.52,
+        co2Factor: 1.03,
+        gridKw: 1000,
+        pierM: 542.5,
+        boatsPerDay: 28,
+        solarKw: 40,
+        boatType: "sport"
+      },
+      custom_marina: {
+        name: "Custom Expansion Marina (IT / SE / NL / DE)",
+        countryTag: "European Expansion Site • Custom GeoJSON",
+        currency: "EUR",
+        peakRate: 0.2400,
+        offPeakRate: 0.1500,
+        retailPrice: 0.55,
+        co2Factor: 0.75,
+        gridKw: 400,
+        pierM: 380.0,
+        boatsPerDay: 22,
+        solarKw: 60,
+        boatType: "mixed"
+      }
+    };
+
+    let currentMarinaId = "zurich_enge";
+    let currentPriority = "green"; // 'revenue' | 'green' | 'boats'
+
+    function selectMarina(id) {
+      currentMarinaId = id;
+      const m = MARINAS[id];
+      document.getElementById("inp_boats").value = m.boatsPerDay;
+      document.getElementById("inp_boat_type").value = m.boatType;
+      document.getElementById("inp_grid_kw").value = m.gridKw;
+      document.getElementById("inp_pier_m").value = m.pierM;
+      document.getElementById("inp_solar_kw").value = m.solarKw;
+      document.getElementById("marinaCountryTag").textContent = m.countryTag;
+
+      ["zurich_enge", "port_de_cap_dail", "custom_marina"].forEach(k => {
+        const btn = document.getElementById("btn_" + k);
+        if (k === id) {
+          btn.className = "marina-btn text-left p-4 rounded-xl border-2 border-blue-600 bg-blue-500/10 transition";
+        } else {
+          btn.className = "marina-btn text-left p-4 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-blue-500/50 transition";
+        }
+      });
+      runSimulation();
+    }
+
+    function selectPriority(mode) {
+      currentPriority = mode;
+      const styles = {
+        revenue: { active: "border-2 border-amber-500 bg-amber-500/10", idle: "border border-[var(--border)] bg-[var(--background)]" },
+        green:   { active: "border-2 border-emerald-600 bg-emerald-500/10", idle: "border border-[var(--border)] bg-[var(--background)]" },
+        boats:   { active: "border-2 border-blue-600 bg-blue-500/10", idle: "border border-[var(--border)] bg-[var(--background)]" }
+      };
+      ["revenue", "green", "boats"].forEach(k => {
+        const el = document.getElementById("prio_" + k);
+        el.className = "prio-btn w-full text-left p-3.5 rounded-xl transition " + (k === mode ? styles[k].active : styles[k].idle);
+      });
+      runSimulation();
+    }
+
+    function runSimulation() {
+      const m = MARINAS[currentMarinaId];
+      const boatsPerDay = Math.max(1, parseFloat(document.getElementById("inp_boats").value) || 18);
+      const boatType = document.getElementById("inp_boat_type").value;
+      const gridLimitKw = Math.max(20, parseFloat(document.getElementById("inp_grid_kw").value) || 250);
+      const pierLengthM = Math.max(10, parseFloat(document.getElementById("inp_pier_m").value) || 223.5);
+      const solarKw = Math.max(0, parseFloat(document.getElementById("inp_solar_kw").value) || 0);
+      const shoreChargerKw = parseFloat(document.getElementById("inp_shore_kw").value) || 22;
+
+      // 1. Determine energy per boat and unmanaged peak kW based on boat type
+      let avgKwhPerBoat = 42;
+      let sportShare = 0.25;
+      let unmanagedPeakPerBoatKw = 35;
+      if (boatType === "leisure") {
+        avgKwhPerBoat = 36;
+        sportShare = 0.05;
+        unmanagedPeakPerBoatKw = 9.5;
+        document.getElementById("boatTypeHint").textContent = "Leisure boats: 40–100 kWh pack, gentle 3.7–11 kW AC draw";
+      } else if (boatType === "sport") {
+        avgKwhPerBoat = 55;
+        sportShare = 0.70;
+        unmanagedPeakPerBoatKw = 72.0;
+        document.getElementById("boatTypeHint").textContent = "Sport boats: 80–100 kWh pack, 135–270 kW fast-charge spike!";
+      } else if (boatType === "superyacht") {
+        avgKwhPerBoat = 95;
+        sportShare = 0.50;
+        unmanagedPeakPerBoatKw = 95.0;
+        document.getElementById("boatTypeHint").textContent = "Superyacht hotel load + sport tenders: heavy continuous & peak draw";
+      } else {
+        document.getElementById("boatTypeHint").textContent = "75% Leisure (3.7–11 kW AC) + 25% Sport (135–270 kW DC fast charge)";
+      }
+
+      // 7-day total boat demand
+      const weeklyBoats = boatsPerDay * 7;
+      const rawWeeklyDemandKwh = weeklyBoats * avgKwhPerBoat;
+
+      // 2. Priority Mode adjustments (Fleet Sizing & SLA & Green Share)
+      let usvCount = Math.max(1, Math.round(boatsPerDay / 9));
+      let slaPct = 91.5;
+      let offPeakRatio = 0.76;
+
+      if (currentPriority === "revenue") {
+        usvCount = Math.max(1, Math.floor(boatsPerDay / 10));
+        slaPct = Math.min(92.0, 82.0 + usvCount * 2.5);
+        offPeakRatio = 0.85; // Strictly cheap off-peak
+        document.getElementById("triStateText").textContent = "AMBER / ARBITRAGE: Off-Peak Cost Minimization";
+        document.getElementById("triStateSub").textContent = `Charging USVs during ${m.offPeakRate} ${m.currency}/kWh window to maximize margin.`;
+      } else if (currentPriority === "green") {
+        usvCount = Math.max(1, Math.round(boatsPerDay / 8.5));
+        slaPct = Math.min(96.0, 88.0 + usvCount * 2.0);
+        offPeakRatio = 0.88;
+        document.getElementById("triStateText").textContent = "GREEN: Solar + Zero-Carbon Fleet Charging";
+        document.getElementById("triStateSub").textContent = `Prioritizing ${solarKw} kW Solar PV & low-carbon off-peak recharge.`;
+      } else {
+        // Maximize boat recharging (High SLA)
+        usvCount = Math.max(2, Math.ceil(boatsPerDay / 6.5));
+        slaPct = Math.min(99.4, 95.0 + usvCount * 0.9);
+        offPeakRatio = 0.68; // Uses both off-peak and midday top-ups for 99% SLA
+        document.getElementById("triStateText").textContent = "BLUE: High-SLA Peak Dispatch & Grid Shield";
+        document.getElementById("triStateSub").textContent = `${usvCount} USVs staged at Buoy A/B for zero-wait evening turnaround.`;
+      }
+
+      const shoreBases = Math.max(1, Math.ceil(usvCount / 2));
+      const buoyCount = usvCount * 2;
+      const deliveredPlugKwh = Math.round(rawWeeklyDemandKwh * (slaPct / 100));
+      const sortiesCompleted = Math.ceil(deliveredPlugKwh / 45);
+
+      // Gross energy required into Kolbev fleet (93% transfer efficiency)
+      const efficiency = 0.93;
+      const totalFleetInflowKwh = Math.round(deliveredPlugKwh / efficiency);
+      const lossKwh = totalFleetInflowKwh - deliveredPlugKwh;
+
+      // Solar vs Off-Peak Grid vs Peak Grid split
+      const weeklySolarAvailableKwh = Math.round(solarKw * 4.2 * 7);
+      const solarUsedKwh = Math.min(totalFleetInflowKwh * 0.45, weeklySolarAvailableKwh);
+      const remainingGridKwh = Math.max(0, totalFleetInflowKwh - solarUsedKwh);
+      const offPeakGridKwh = Math.round(remainingGridKwh * offPeakRatio);
+      const peakGridKwh = Math.max(0, Math.round(remainingGridKwh - offPeakGridKwh));
+
+      const leisurePlugKwh = Math.round(deliveredPlugKwh * (1 - sportShare));
+      const sportPlugKwh = deliveredPlugKwh - leisurePlugKwh;
+
+      // Peak kW comparison
+      const kolbevPeakKw = shoreBases * shoreChargerKw;
+      const unmanagedPeakKw = Math.round(110 + boatsPerDay * unmanagedPeakPerBoatKw * 0.42);
+      const gridOverloadKw = Math.max(0, unmanagedPeakKw - gridLimitKw);
+
+      // CAPEX Counterfactual Math (Driven by Pier Length!)
+      const trenchingCostUsd = Math.round(pierLengthM * 1450);
+      const targetSlips = Math.max(8, Math.round(boatsPerDay * 1.1));
+      const pedestalsCostUsd = targetSlips * 28000;
+      const gridUpgradeCostUsd = Math.round(gridOverloadKw * 950);
+      const wiredTotalCapexUsd = trenchingCostUsd + pedestalsCostUsd + gridUpgradeCostUsd;
+
+      const kolbevCapexUsd = usvCount * 74000 + shoreBases * 2000 + buoyCount * 2000;
+      const kolbevOpexMoUsd = usvCount * 6000;
+      const capexSavedUsd = wiredTotalCapexUsd - kolbevCapexUsd;
+      const capexSavedPct = Math.max(10, Math.round((capexSavedUsd / wiredTotalCapexUsd) * 100));
+
+      // Tariff & Revenue Math
+      const smartElectricityCost = offPeakGridKwh * m.offPeakRate + peakGridKwh * m.peakRate;
+      const unmanagedElectricityCost = totalFleetInflowKwh * m.peakRate + (gridOverloadKw > 0 ? (gridOverloadKw * 14.4) / 4 : 0);
+      const weeklyTariffSaved = Math.max(40, Math.round(unmanagedElectricityCost - smartElectricityCost));
+      const weeklyNetMargin = Math.round(deliveredPlugKwh * m.retailPrice - smartElectricityCost);
+
+      // CO2 Math (pilot reference formula)
+      const seasonalCo2Tons = (usvCount * (23.6 * m.co2Factor + 0.75)).toFixed(1);
+      const secondLifeCreditTons = (usvCount * 7.5).toFixed(1);
+      const paybackMonths = ((usvCount * 10.0) / Math.max(1, parseFloat(seasonalCo2Tons)) * 6.0).toFixed(1);
+
+      // Update Top KPI Cards
+      document.getElementById("out_fleet").textContent = `${usvCount} USVs • ${buoyCount} Buoys • ${shoreBases} Base`;
+      document.getElementById("out_fleet_sub").textContent = `${sortiesCompleted} sorties/wk • ${deliveredPlugKwh.toLocaleString()} kWh delivered`;
+      document.getElementById("out_kolbev_peak").textContent = `${kolbevPeakKw} kW`;
+      document.getElementById("out_unmanaged_peak").textContent = `vs ${unmanagedPeakKw} kW direct`;
+
+      const statusEl = document.getElementById("out_grid_status");
+      if (unmanagedPeakKw > gridLimitKw) {
+        statusEl.textContent = `⚠ Direct plug-in exceeds ${gridLimitKw} kVA limit by +${gridOverloadKw} kW!`;
+        statusEl.className = "text-xs text-rose-600 dark:text-rose-400 font-semibold mt-1";
+      } else {
+        statusEl.textContent = `✓ Within ${gridLimitKw} kVA limit (Kolbev cuts peak by ${Math.round((1 - kolbevPeakKw / unmanagedPeakKw) * 100)}%)`;
+        statusEl.className = "text-xs text-emerald-600 dark:text-emerald-400 font-semibold mt-1";
+      }
+
+      document.getElementById("out_sla").textContent = `${slaPct.toFixed(1)}% Boats Recharged`;
+      document.getElementById("out_revenue").textContent = `Est. Net Charging Margin: ${m.currency} ${weeklyNetMargin.toLocaleString()} / wk`;
+      document.getElementById("out_co2").textContent = `${seasonalCo2Tons} t CO₂e / season`;
+      document.getElementById("out_co2_sub").textContent = `${m.co2Factor} kg/kWh + ${secondLifeCreditTons}t 2nd-life credit (${paybackMonths} mo payback)`;
+
+      // Update CAPEX Card
+      document.getElementById("lbl_pier_m").textContent = `${pierLengthM} m`;
+      document.getElementById("lbl_pier_formula").textContent = `${pierLengthM} m × $1,450/m`;
+      document.getElementById("lbl_berth_formula").textContent = `${targetSlips} slips × $28k`;
+      document.getElementById("lbl_grid_formula").textContent = `+${gridOverloadKw} kW × $950`;
+      document.getElementById("capex_trench").textContent = `$${trenchingCostUsd.toLocaleString()}`;
+      document.getElementById("capex_pedestals").textContent = `$${pedestalsCostUsd.toLocaleString()}`;
+      document.getElementById("capex_grid_upg").textContent = `$${gridUpgradeCostUsd.toLocaleString()}`;
+      document.getElementById("capex_wired_total").textContent = `$${wiredTotalCapexUsd.toLocaleString()} USD`;
+      document.getElementById("capex_kolbev_total").textContent = `$${kolbevCapexUsd.toLocaleString()} USD`;
+      document.getElementById("bar_kolbev_capex").style.width = `${Math.min(95, Math.max(8, Math.round((kolbevCapexUsd / wiredTotalCapexUsd) * 100)))}%`;
+      document.getElementById("lbl_kolbev_breakdown").innerHTML =
+        `${usvCount} USVs ($74k ea) + ${shoreBases} Base ($2k) + ${buoyCount} Buoy A/B ($2k ea) • Or <strong>$${kolbevOpexMoUsd.toLocaleString()}/mo OPEX</strong>`;
+      document.getElementById("capex_saved_usd").textContent =
+        `$${capexSavedUsd.toLocaleString()} USD (${capexSavedPct}% Saved)`;
+
+      // Update Sankey Footer Metrics
+      const greenSharePct = Math.round(((solarUsedKwh + offPeakGridKwh) / Math.max(1, totalFleetInflowKwh)) * 100);
+      document.getElementById("sankeyTotalBadge").textContent = `Total Inflow: ${totalFleetInflowKwh.toLocaleString()} kWh / wk`;
+      document.getElementById("sankey_green_share").textContent = `${greenSharePct}% Solar + Off-Peak`;
+      document.getElementById("sankey_tariff_saved").textContent = `${m.currency} ${weeklyTariffSaved.toLocaleString()} / week`;
+
+      // Render Dynamic SVG Sankey Diagram
+      drawSankey({
+        solarKwh: Math.round(solarUsedKwh),
+        offPeakKwh: offPeakGridKwh,
+        peakKwh: peakGridKwh,
+        totalInflowKwh: totalFleetInflowKwh,
+        leisureKwh: leisurePlugKwh,
+        sportKwh: sportPlugKwh,
+        lossKwh: lossKwh
+      });
+
+      // Update Live FastAPI / Pydantic JSON Preview
+      const payload = {
+        request_POST_simulate: {
+          marina_id: currentMarinaId,
+          optimization_priority: currentPriority,
+          active_electric_boats_per_day: boatsPerDay,
+          boat_type_profile: boatType,
+          grid_capacity_kw: gridLimitKw,
+          geojson_pier_length_m: pierLengthM,
+          solar_capacity_kw: solarKw,
+          shore_recharge_speed_kw: shoreChargerKw
+        },
+        response_SimulationResponse: {
+          recommended_usv_count: usvCount,
+          recommended_buoy_adapters: buoyCount,
+          recommended_shore_stations: shoreBases,
+          peak_grid_draw_with_kolbev_kw: kolbevPeakKw,
+          counterfactual_unmanaged_peak_kw: unmanagedPeakKw,
+          kolbev_turnkey_capex_usd: kolbevCapexUsd,
+          counterfactual_wired_capex_usd: wiredTotalCapexUsd,
+          net_capex_saved_usd: capexSavedUsd,
+          service_sla_met_pct: Number(slaPct.toFixed(1)),
+          seasonal_co2e_avoided_tons: Number(seasonalCo2Tons)
+        }
+      };
+      document.getElementById("jsonPayloadBox").textContent = JSON.stringify(payload, null, 2);
+    }
+
+    function drawSankey(d) {
+      const svg = document.getElementById("sankeySvg");
+      const total = Math.max(1, d.totalInflowKwh);
+      const maxBarH = 190;
+
+      // Scale heights proportionally (min 14px for visibility)
+      const hSolar = Math.max(16, Math.round((d.solarKwh / total) * maxBarH));
+      const hOffPeak = Math.max(28, Math.round((d.offPeakKwh / total) * maxBarH));
+      const hPeak = Math.max(16, Math.round((d.peakKwh / total) * maxBarH));
+      const hMid = hSolar + hOffPeak + hPeak;
+
+      const hLeisure = Math.max(24, Math.round((d.leisureKwh / total) * hMid));
+      const hSport = Math.max(24, Math.round((d.sportKwh / total) * hMid));
+      const hLoss = Math.max(14, hMid - hLeisure - hSport);
+
+      // Left X = 135, Mid X = 350, Right X = 565
+      const yMidStart = Math.round((300 - hMid) / 2);
+
+      // Left node Y positions
+      const ySolar = 28;
+      const yOffPeak = ySolar + hSolar + 18;
+      const yPeak = yOffPeak + hOffPeak + 18;
+
+      // Right node Y positions
+      const yLeisure = 28;
+      const ySport = yLeisure + hLeisure + 18;
+      const yLoss = ySport + hSport + 18;
+
+      // Helper for smooth cubic Bezier ribbon
+      function ribbon(x1, y1, x2, y2, h, color, opacity) {
+        const cx1 = x1 + (x2 - x1) * 0.5;
+        const cx2 = x1 + (x2 - x1) * 0.5;
+        return `<path d="M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2} L ${x2} ${y2 + h} C ${cx2} ${y2 + h}, ${cx1} ${y1 + h}, ${x1} ${y1 + h} Z" fill="${color}" fill-opacity="${opacity}" />`;
+      }
+
+      const mSolarY = yMidStart;
+      const mOffPeakY = mSolarY + hSolar;
+      const mPeakY = mOffPeakY + hOffPeak;
+
+      const mLeisureY = yMidStart;
+      const mSportY = mLeisureY + hLeisure;
+      const mLossY = mSportY + hSport;
+
+      svg.innerHTML = `
+        <!-- Left -> Center Ribbons -->
+        ${ribbon(145, ySolar, 345, mSolarY, hSolar, "#10b981", 0.38)}
+        ${ribbon(145, yOffPeak, 345, mOffPeakY, hOffPeak, "#3b82f6", 0.38)}
+        ${ribbon(145, yPeak, 345, mPeakY, hPeak, "#f59e0b", 0.35)}
+
+        <!-- Center -> Right Ribbons -->
+        ${ribbon(375, mLeisureY, 575, yLeisure, hLeisure, "#06b6d4", 0.38)}
+        ${ribbon(375, mSportY, 575, ySport, hSport, "#6366f1", 0.38)}
+        ${ribbon(375, mLossY, 575, yLoss, hLoss, "#ef4444", 0.32)}
+
+        <!-- Left Source Nodes -->
+        <rect x="125" y="${ySolar}" width="20" height="${hSolar}" rx="4" fill="#10b981" />
+        <text x="118" y="${ySolar + hSolar / 2 - 3}" text-anchor="end" font-size="12" font-weight="bold" fill="currentColor">Solar PV</text>
+        <text x="118" y="${ySolar + hSolar / 2 + 11}" text-anchor="end" font-size="12" fill="#10b981">${d.solarKwh} kWh</text>
+
+        <rect x="125" y="${yOffPeak}" width="20" height="${hOffPeak}" rx="4" fill="#3b82f6" />
+        <text x="118" y="${yOffPeak + hOffPeak / 2 - 3}" text-anchor="end" font-size="12" font-weight="bold" fill="currentColor">Off-Peak Grid</text>
+        <text x="118" y="${yOffPeak + hOffPeak / 2 + 11}" text-anchor="end" font-size="12" fill="#3b82f6">${d.offPeakKwh} kWh</text>
+
+        <rect x="125" y="${yPeak}" width="20" height="${hPeak}" rx="4" fill="#f59e0b" />
+        <text x="118" y="${yPeak + hPeak / 2 - 3}" text-anchor="end" font-size="12" font-weight="bold" fill="currentColor">Peak Grid</text>
+        <text x="118" y="${yPeak + hPeak / 2 + 11}" text-anchor="end" font-size="12" fill="#f59e0b">${d.peakKwh} kWh</text>
+
+        <!-- Center Kolbev USV + Buoy Buffer Node -->
+        <rect x="345" y="${yMidStart}" width="30" height="${hMid}" rx="6" fill="#2563eb" />
+        <text x="360" y="${yMidStart - 8}" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">
+          Kolbev USVs + Buoy A/B (${d.totalInflowKwh} kWh)
+        </text>
+
+        <!-- Right Destination Nodes -->
+        <rect x="575" y="${yLeisure}" width="20" height="${hLeisure}" rx="4" fill="#06b6d4" />
+        <text x="602" y="${yLeisure + hLeisure / 2 - 3}" font-size="12" font-weight="bold" fill="currentColor">Leisure E-Boats</text>
+        <text x="602" y="${yLeisure + hLeisure / 2 + 11}" font-size="12" fill="#06b6d4">${d.leisureKwh} kWh (AC)</text>
+
+        <rect x="575" y="${ySport}" width="20" height="${hSport}" rx="4" fill="#6366f1" />
+        <text x="602" y="${ySport + hSport / 2 - 3}" font-size="12" font-weight="bold" fill="currentColor">Sport E-Boats</text>
+        <text x="602" y="${ySport + hSport / 2 + 11}" font-size="12" fill="#6366f1">${d.sportKwh} kWh (Fast DC)</text>
+
+        <rect x="575" y="${yLoss}" width="20" height="${hLoss}" rx="4" fill="#ef4444" />
+        <text x="602" y="${yLoss + hLoss / 2 - 2}" font-size="12" font-weight="bold" fill="currentColor">Heat & Travel Loss</text>
+        <text x="602" y="${yLoss + hLoss / 2 + 11}" font-size="12" fill="#ef4444">${d.lossKwh} kWh (7%)</text>
+      `;
+    }
+
+    // Initialize default view on load
+    runSimulation();
+  </script>
+</body>
+</html>
