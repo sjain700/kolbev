@@ -976,7 +976,7 @@
           <text x="225" y="0" fill="currentColor" font-size="12" font-weight="bold">Robot Battery Recharge at Shore (${st.baseStationKw} kW/base)</text>
 
           <line x1="525" y1="-4" x2="545" y2="-4" stroke="#f59e0b" stroke-width="3" />
-          <text x="552" y="0" fill="#f59e0b" font-size="12" font-weight="bold">ENTSO-E Tariff (€/MWh)</text>
+          <text x="552" y="0" fill="#f59e0b" font-size="12" font-weight="bold">ENTSO-E Tariff ($/MWh)</text>
         </g>
       `;
     }
@@ -1116,7 +1116,7 @@
 
       const logBox = document.getElementById('simLogBox');
       logBox.innerHTML = `
-        <div>[06:00] TRI_STATE=LOWER_COST (ENTSO-E €92/MWh + Solar ramp) → Recharging ${st.usvCount} units at ${st.recommendedBases} base stations (${st.baseStationKw} kW each).</div>
+        <div>[06:00] TRI_STATE=LOWER_COST (ENTSO-E $99/MWh + Solar ramp) → Recharging ${st.usvCount} units at ${st.recommendedBases} base stations (${st.baseStationKw} kW each).</div>
         <div>[11:15] AIS_ARRIVAL mmsi=2279810 (Superyacht, Hotel Load) at Slip #4 → Dispatched USV #1 (3.8 knots, ETA 2.1 min).</div>
         <div>[14:30] TRI_STATE=HIGHER_REVENUE (Peak arrival spike: ${st.effectiveBoatsPerDay} boats/day) → Wireless Buoy transfer active at 93% efficiency.</div>
         <div>[19:45] SIM_SUMMARY: Delivered ${st.totalDeliveredKwh.toLocaleString()} kWh over ${st.days}d (${st.serviceRatePct.toFixed(1)}% demand met, 0 grid overloads).</div>

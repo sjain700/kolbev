@@ -157,7 +157,7 @@ class BoatClassName(str, Enum):
 # =====================================================================
 
 class TariffSchedule(BaseModel):
-    currency: str = Field(..., examples=["CHF", "EUR"])
+    currency: str = Field("USD", examples=["USD"])
     peak_rate_per_kwh: float = Field(..., gt=0)
     off_peak_rate_per_kwh: float = Field(..., gt=0)
     peak_hours_start: int = Field(7, ge=0, le=23)

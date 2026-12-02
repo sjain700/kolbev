@@ -71,9 +71,9 @@ class MarinaContractTests(unittest.TestCase):
                 solar_capacity_kw=30.0,
                 shore_station_location=(9.1900, 45.4642),
                 tariff=TariffSchedule(
-                    currency="EUR",
-                    peak_rate_per_kwh=0.25,
-                    off_peak_rate_per_kwh=0.14,
+                    currency="USD",
+                    peak_rate_per_kwh=0.27,
+                    off_peak_rate_per_kwh=0.15,
                 ),
                 default_boat_classes=[
                     BoatClassSpec(boat_class=BoatClassName.LEISURE, battery_kwh=45.0, max_charge_kw=11.0, arrival_share_pct=70.0),
