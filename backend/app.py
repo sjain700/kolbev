@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Annotated, Any, Dict, List, Optional
 
 from backend.models import (
     BoatClassName,
@@ -328,7 +328,10 @@ def _require_marina(marina_id: str) -> MarinaProfile:
 
 @app.get("/api/v1/marinas", response_model=MarinaListResponse, tags=["1. Marinas"])
 def list_marinas(
-    country_code: Optional[CountryCode] = Query(None, description="Optional ISO country filter (CH, FR, IT, SE, NL, DE)"),
+    country_code: Annotated[
+        Optional[CountryCode],
+        Query(description="Optional ISO country filter (CH, FR, IT, SE, NL, DE)"),
+    ] = None,
 ) -> MarinaListResponse:
     """Lists all configured pilot and custom marinas with computed Haversine pier lengths."""
     summaries: List[MarinaSummary] = []
@@ -379,11 +382,14 @@ def onboard_marina(marina: MarinaProfile) -> MarinaProfile:
 @app.get("/api/v1/marinas/{marina_id}/weather", response_model=WeatherResponse, tags=["2. Weather & Forecast"])
 def fetch_marina_weather(
     marina_id: str,
-    forecast_days: int = Query(7, ge=1, le=16),
-    solar_kw_override: Optional[float] = Query(None, ge=0.0),
-    max_wind_speed_kmh: float = Query(30.0, gt=0.0),
-    max_wave_height_m: float = Query(5.0, gt=0.0),
-    live: bool = Query(True, description="Fetch live Open-Meteo data when reachable; falls back gracefully"),
+    forecast_days: Annotated[int, Query(ge=1, le=16)] = 7,
+    solar_kw_override: Annotated[Optional[float], Query(ge=0.0)] = None,
+    max_wind_speed_kmh: Annotated[float, Query(gt=0.0)] = 30.0,
+    max_wave_height_m: Annotated[float, Query(gt=0.0)] = 5.0,
+    live: Annotated[
+        bool,
+        Query(description="Fetch live Open-Meteo data when reachable; falls back gracefully"),
+    ] = True,
 ) -> WeatherResponse:
     """Returns cached Open-Meteo weather, estimated solar PV kW, and USV safety pause flags."""
     marina = _require_marina(marina_id)
@@ -411,10 +417,13 @@ def fetch_marina_weather(
 @app.get("/api/v1/marinas/{marina_id}/forecast", response_model=ForecastResponse, tags=["2. Weather & Forecast"])
 def fetch_marina_forecast(
     marina_id: str,
-    forecast_days: int = Query(7, ge=1, le=16),
-    boats_per_day: int = Query(18, ge=1, le=200),
-    scenario: str = Query("normal", description="normal | sunny_weekend | rainy_weekday | peak_summer"),
-    live_weather: bool = Query(False),
+    forecast_days: Annotated[int, Query(ge=1, le=16)] = 7,
+    boats_per_day: Annotated[int, Query(ge=1, le=200)] = 18,
+    scenario: Annotated[
+        str,
+        Query(description="normal | sunny_weekend | rainy_weekday | peak_summer"),
+    ] = "normal",
+    live_weather: Annotated[bool, Query()] = False,
 ) -> ForecastResponse:
     """Returns hourly predicted boat arrivals and energy demand (Synthetic AIS Replay v1)."""
     marina = _require_marina(marina_id)
@@ -464,9 +473,9 @@ def get_simulation_run(run_id: str) -> SimulationResponse:
 @app.get("/api/v1/marinas/{marina_id}/pareto", response_model=ParetoResponse, tags=["3. Simulation & Optimization"])
 def get_marina_pareto(
     marina_id: str,
-    boats_per_day: int = Query(18, ge=1, le=200),
-    deployment_mode: DeploymentMode = Query(DeploymentMode.PURE_USV),
-    solar_capacity_kw: Optional[float] = Query(None, ge=0.0),
+    boats_per_day: Annotated[int, Query(ge=1, le=200)] = 18,
+    deployment_mode: Annotated[DeploymentMode, Query()] = DeploymentMode.PURE_USV,
+    solar_capacity_kw: Annotated[Optional[float], Query(ge=0.0)] = None,
 ) -> ParetoResponse:
     """Returns optimal fleet recipes across all 3 priority modes plus the Pareto frontier."""
     marina = _require_marina(marina_id)
