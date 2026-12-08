@@ -6,3 +6,7 @@ venv/
 .pytest_cache/
 .env
 .DS_Store
+node_modules/
+frontend-app/dist/
+*.tsbuildinfo
+.env.local
